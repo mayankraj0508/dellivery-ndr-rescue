@@ -14,14 +14,14 @@
     "deploy": "tsx scripts/deploy.ts"
   },
   "dependencies": {
-    "express": "5.1.0",
-    "mongodb": "6.20.0",
-    "react": "19.2.4",
-    "react-dom": "19.2.4",
-    "zod": "3.25.76",
-    "tsx": "4.20.6",
-    "dotenv": "17.2.3",
-    "mongodb-memory-server": "10.2.3"
+    "express": "^5.1.0",
+    "mongodb": "^6.20.0",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
+    "zod": "^3.25.76",
+    "tsx": "^4.20.6",
+    "dotenv": "^17.2.3",
+    "mongodb-memory-server": "^10.2.3"
   },
   "devDependencies": {
     "@types/express": "5.0.3",

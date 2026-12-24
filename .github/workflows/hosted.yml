@@ -1,0 +1,34 @@
+name: Render acceptance
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/hosted.yml']
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 19
+    env:
+      LIVE_URL: https://dellivery-ndr-rescue-5wrv.onrender.com
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-fund --no-audit
+      - name: Check deployed health and authorization
+        run: |
+          curl -fsS --max-time 90 --retry 8 --retry-all-errors "$LIVE_URL/healthz"
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$LIVE_URL/api/ops")" = 401
+          curl -fsS "$LIVE_URL/" | grep -q 'index.js'
+      - name: Wait for rolling deploy
+        run: sleep 90
+      - run: npm run live
+      - name: Public network reference
+        if: always()
+        run: |
+          curl -fsSL https://render.com/docs/outbound-ip-addresses -o /tmp/render.html
+          python3 -c 'import re; print(re.findall(r"(?:[0-9]+\.){3}[0-9]+/[0-9]+",open("/tmp/render.html").read())[:50])'
+      - run: npm audit --omit=dev
+        if: always()
