@@ -134,3 +134,31 @@ test('cancelling a refusal clears intent and Sunday is rejected',async()=>{
   await receive(c,'tomorrow morning',tms,day)
   assert.equal(c.action,'reattempt')
 })
+
+test('correcting a PIN preserves the house and landmark, with confirmation still required', async () => {
+  const c = start({...n, reason_code: 'ADDRESS_ISSUE'}, '', '', false)
+  const fake = {serves: async (pin: string) => pin === '500001'}
+  await receive(c, "It's 42 Example Street, near Library, pincode 12345", fake, day)
+  assert.equal(c.draft.line1,'42 Example Street')
+  assert.equal(c.draft.landmark,'Library')
+  assert(!c.draft.pincode)
+  await receive(c, 'updated PIN 500001', fake, day)
+  assert.equal(c.state,'confirm')
+  assert(!c.plan)
+  assert.equal(c.draft.line1,'42 Example Street')
+  assert.equal(c.draft.landmark,'Library')
+  await receive(c,'42 Example Street, Post office, 500001', fake, day)
+  assert.equal(c.draft.landmark,'Post office')
+  assert.equal(c.state,'confirm')
+})
+
+test('Tamil payment inflections and abusive language are routed locally', async () => {
+  const api = {serves:async()=>true}
+  const c = start(n,'','',false)
+  await receive(c,'ஆன்லைனில் பணம் செலுத்த வேண்டும்',api,day)
+  assert.equal(c.action,'payment-mode')
+  assert.equal(c.lang,'ta')
+  await receive(c,'நீங்கள் பயனற்றவர்',api,day)
+  assert.equal(c.state,'closed')
+  assert(!c.plan)
+})

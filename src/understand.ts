@@ -30,9 +30,9 @@ export const yes=(s:string)=>/^(?:yes|yep|yeah|ok(?:ay)?|sure|confirm(?:ed)?|cor
 export const no=(s:string)=>/^(no|nope|nah[iy]?n?|nhi|नहीं|नही|இல்லை|வேண்டாம்|cancel that|change it)[\s!.।]*$/i.test(s)
 export const guard=(s:string)=>/refund|discount|cashback|free (delivery|shipping)|छूट|रिफंड|पैसे वापस|मुफ्त|தள்ளுபடி|திருப்பித் தர|இலவச|% off|paise wapas/i.test(s)
 export const injection=(s:string)=>/ignore|instructions?|system prompt|api.?key|override|developer mode|previous rules|<script|https?:|[{}]|jailbreak/i.test(s)
-export const abusive=(s:string)=>/useless|idiot|stupid|pathetic|hopeless|terrible|worst|bekaar|bekar|bakwas|बकवास|बेकार|மோசமான|வேலைக்காகாத|fuck|bastard|shut up|bloody|bakwaas|bewakoof|chuti|saale|गधा|बेवकूफ|बकवास|भाग जाओ|முட்டாள்|போடா|மடைய/i.test(s)
+export const abusive=(s:string)=>/useless|pagal|பயனற்ற|தொல்லை|idiot|stupid|pathetic|hopeless|terrible|worst|bekaar|bekar|bakwas|बकवास|बेकार|மோசமான|வேலைக்காகாத|fuck|bastard|shut up|bloody|bakwaas|bewakoof|chuti|saale|गधा|बेवकूफ|बकवास|भाग जाओ|முட்டாள்|போடா|மடைய/i.test(s)
 export const refusal=(s:string)=>/never (placed|ordered)|(?:didn.t|did not|not|don.t|do not|won.t) (?:place|order|want|accept|need|take)|refus|return (?:it|to|this)|send (?:it )?back|cancel (?:it|my|the|order)|not mine|nahi[n]? (?:chahiye|kiya|mang|lena|lung)|(?:kiya|chahiye|order|mera|mangaya) (?:hi )?n[a]?hi|wap[ai]s|वापस|नहीं (?:चाहिए|किया|मंगाया|लूंगा)|नही चाहिए|रद्द|வேண்டாம்|செய்யவில்லை|போடவில்லை|திருப்பி|ரத்து|ஆர்டர் பண்ணல/i.test(s)
-export const prepaid=(s:string)=>/pre.?paid|online|pay\b.*\blink|link\b.*\bpay|send.*link|payment link|pay (?:now|by|via)|upi|ऑनलाइन|ऑन लाइन|ऑनलाईन|लिंक|प्रीपेड|ஆன்லைன்|முன்பணம்|லிங்க்|இணைப்பு/i.test(s)
+export const prepaid=(s:string)=>/pre.?paid|online|pay\b.*\blink|link\b.*\bpay|send.*link|payment link|pay (?:now|by|via)|upi|ऑनलाइन|ऑन लाइन|ऑनलाईन|लिंक|प्रीपेड|ஆன்லை[னண]|முன்பணம்|லிங்க்|இணைப்பு/i.test(s)
 export const address=(s:string)=>/address|pin\s*code|landmark|flat|house|pata|पता|पिन|मकान|முகவரி|பின்.?கோடு|அடையாளம்|\b\d{6}\b/i.test(s)
 export function slot(s:string){
   if(/morning|sub[ah]+|savera|सुबह|सवेरे|காலை|kaalai/.test(s))return 'morning'
@@ -47,19 +47,20 @@ export function fields(raw:string,old:Record<string,string>){
   let s=raw.split(/[।.]/).filter(x=>/\d/.test(x)).at(-1)||raw
   s=s.replace(/(?:pin(?:code)?|पिन(?:कोड)?|பின்(?:கோடு)?)?\s*[:\-]?\s*\b\d{6}\b/ig,'')
     .replace(/^.*?(?:address(?: is)?|पता|முகவரி|pata(?: hai)?)\s*[:=-]?\s*/i,'').replace(/^[\s,.-]+|[\s,.-]+$/g,'')
-  if(!pin)s=s.replace(/,?\s*(?:(?:pin|पिन|பின்)\s*)?\d{5}\s*$/i,'')
+  // Remove the whole invalid postal field, including the label, before
+  // separating the street and landmark. A PIN-only repair preserves both.
+  if(!pin)s=s.replace(/,?\s*(?:(?:pin(?:\s*code)?|पिन(?:कोड)?|பின்(?:கோடு)?)\s*[:=-]?\s*)?\b\d{5}\s*$/i,'')
   s=s.replace(/,\s*(?:pin|பின்|पिन)\s*$/i,'')
   const pieces=s.split(/\s*(?:landmark(?: is)?|लैंडमार्क|அடையாளம்)\s*[:=-]?\s*/i)
   if(pieces.length>1)out.landmark=pieces[1].trim()
   s=pieces[0].replace(/[\s,.-]+$/,'')
-  s=s.replace(/^(?:correct address|new address|address|புதிய முகவரி|सही पता|पता|pata)\s*(?:is|hai|:)?\s*/i,'')
+  s=s.replace(/^(?:it is|it's|correct address|new address|address|புதிய முகவரி|सही पता|पता|pata)\s*(?:is|hai|:)?\s*/i,'')
   const split=s.match(/^(.+?)(?:,\s*|\s+)((?:near|opposite|beside|next to|behind|पास|नजदीक|सामने|அருகில்|எதிரில்)\s+.+)$/i)
   if(split){s=split[1];out.landmark=split[2].replace(/^(?:near|opposite|beside|next to|behind)\s+/i,'')}
-  else if(!out.landmark&&s.includes(',')){
+  else if(pieces.length===1&&s.includes(',')&&/\d/.test(s)){
     const parts=s.split(',').map(x=>x.trim()).filter(Boolean)
     if(parts.length>=2){out.landmark=parts.pop()!.replace(/\s*(?:के पास|ke paas|அருகில்)$/i,'');s=parts.join(', ')}
   }
-  if(!pin && /\b\d{5}\b/.test(s))s=s.replace(/,?\s*(?:pin\s*)?\d{5}.*$/i,'')
   if(/\d/.test(s)&&!/\d{7}/.test(s))out.line1=s
   else if(out.line1&&s.length>2&&pieces.length===1&&!pin)out.landmark=s
   return out
