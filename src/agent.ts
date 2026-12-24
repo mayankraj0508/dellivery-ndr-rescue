@@ -99,6 +99,9 @@ export async function receive(c:Chat,raw:string,tms:Pick<Tms,'serves'>,day=u.tod
   let slot=u.slot(s)
   const guess=await model(s)
   if(!slot&&guess&&guess.slot!=='unknown'&&guess.intent==='reschedule')slot=guess.slot
+  if(date&&!slot&&!c.action&&!/deliver|delivery|reschedule|retry|भेज|डिलीवरी|அனுப்ப|டெலிவரி|bhej/.test(s)&&s.split(/\s+/).length>3){
+    clear(c);c.result='redirect';tell('redirect');return
+  }
   const target:Action|undefined=u.refusal(s)||guess?.intent==='refuse'?'rto':
     (u.prepaid(s)||guess?.intent==='prepaid')&&!/not (?:prepaid|online)|no online|online nahi/.test(s)?'payment-mode':
     u.address(s)||guess?.intent==='address'||(c.n.reason_code==='ADDRESS_ISSUE'&&/\d/.test(s))?'address':

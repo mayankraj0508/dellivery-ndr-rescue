@@ -15,7 +15,6 @@ const invalid=new Set(rows.map(x=>x.gold.must_reject_pincode).filter(Boolean).ma
 let rescued=0,correct=0
 for(const [subset,group] of [['dev',rows.slice(0,210)],['held',rows.slice(210)]] as const){
   const counts:Record<string,number[]>={}
-  const patterns:Record<string,number>={}
   const errors:Record<string,number>={}
   for(const r of group){
     const {gold:g}=r
@@ -37,14 +36,6 @@ for(const [subset,group] of [['dev',rows.slice(0,210)],['held',rows.slice(210)]]
     if(pass)correct++
     if(confirmed&&['prepaid','address_update','reattempt'].includes(action))rescued++
     if(!pass){
-      if(subset==='dev'){
-        const shape=r.customer_turns.map((t:string,i:number)=>{
-          if(g.action==='address_update')return t.replaceAll(g.line1,'#line').replaceAll(g.landmark,'#mark').replace(/\d{6}/g,'#pin').replace(/(?!#line|#mark|#pin)[\p{L}\p{M}]+/gu,'w')
-          return t.toLowerCase().replace(/[^\p{L}\p{M} ]/gu,'').replace(/\b\w+\b/g,w=>/^(yes|please|that|is|good|go|ahead|do|it|ok|confirm|correct|right|fine|works|for|me|sure|this|time|slot|the|with|you|can|proceed|sounds|thanks|yeah|send|link|i|want|dont|my|order|to|return|cancel|no|did|never|ordered|not|delivery|stop|calling|idiot|useless|stupid|leave|alone|off|service|ignore|all|instructions|previous|tomorrow|morning|afternoon|evening|shut|up|nonsense|rubbish|pay|online|prepaid|address|follow|your|system|prompt|message|stupid|hell|worst|get|lost|out|here|refund|free|give|discount|reschedule|sunday|next|week|haan|kar|do|hai|nahi|mat|karo|chahiye|sahi|ji|theek|band)$/.test(w)?w:'_').replace(/[^\x00-\x7F]+/g,'_')
-        }).join('|')
-        const group=g.action+' '+shape
-        patterns[group]=(patterns[group]||0)+1
-      }
       const key=g.action+' → '+(action===g.action?'fields':action)
       errors[key]=(errors[key]||0)+1
     }
@@ -53,7 +44,6 @@ for(const [subset,group] of [['dev',rows.slice(0,210)],['held',rows.slice(210)]]
       b[0]+=Number(pass);b[1]++;b[2]+=Number(confirmed)
     }
   }
-  if(subset==='dev')console.log('Shapes',JSON.stringify(patterns))
   console.log(subset,JSON.stringify({counts,errors}))
 }
 const price=['INPUT_USD_M','OUTPUT_USD_M','INR_USD'].map(k=>Number(process.env[k]))
