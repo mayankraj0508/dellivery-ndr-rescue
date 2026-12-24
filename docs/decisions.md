@@ -21,7 +21,7 @@ Read the v1.1 brief, pack README, entire kickoff and TMS landing page, including
 | Public test hooks carry third-party credentials. | Fixed origin, no redirects, opaque conversation IDs, encrypted per-tenant credentials. Evaluation rows are separate from staff metrics. Hooks belong only on the sandbox. |
 | Deadline unspecified, no authorization to buy infrastructure. | Free Singapore Render web service, one process. No commercial messaging integration. The worker sleeps when Render suspends the instance. |
 | Initial Cloud executor failed to attach. | Use the GitHub integration for scanned commit trees, GitHub Actions for compilation, public pack and real TMS checks, Render API through its connector for deployment. Render writes a mode-0600 ignored .env from runtime variables. The restored workspace uses a separate ignored mode-0600 .env and a staged secret check. No credential files in Git. |
-| Atlas TLS server selection failed. | Keep certificate validation. On the Render sandbox with hooks enabled only, permit a temporary loopback MongoDB and display the reset warning. It has no durability across instance restarts. Restore Atlas before pilot use. |
+| Atlas TLS server selection failed. | Kept TLS checks in place. An initial demo used loopback MongoDB while Atlas was inaccessible. Once Atlas was verified, removed that fallback so no restart can silently forget an opt-out, booking or human handoff. |
 | Real shipment delivery is absent from the API. | Separate accepted rescue actions from delivered parcels. Estimate model cost per confirmed correct rescue candidate using published paid prices. No assertion of avoided returns. |
 
 ## Input profile
@@ -42,4 +42,13 @@ The 300 conversations include English 94, Hinglish 88, Hindi 69, Tamil 49. Expec
 
 ## Final verification choices
 
-Pinned the verified Flash model to avoid repeated startup probes and used the npm lockfile to keep the deployed dependency versions reproducible. The Cloud replay used Node's environment proxy support to honor the configured network path. The model cools down on 429 and the agent continues with local interpretation. A direct Atlas ping from the workspace failed at DNS service discovery. This is separate from Render's TLS server-selection failure. An Atlas administrator must verify the project access list and cluster availability before relying on storage continuity.
+Pinned the verified Flash model to avoid repeated startup probes and used the npm lockfile to keep the deployed dependency versions reproducible. The Cloud replay used Node's environment proxy support to honor the configured network path. The model cools down on 429 and the agent continues with local interpretation. A direct Atlas ping from the workspace failed at DNS service discovery. This is separate from Render's TLS server-selection failure. The Atlas connector later confirmed an active cluster. A fresh Render deployment restored database access. The server requires a successful database ping and initializes indexes and recovery before accepting chat traffic.
+
+
+## Atlas deployment
+
+For the hosted runtime, database availability is more important than displaying an empty queue during an outage. Remove temporary storage entirely. Preserve the database, tenant identity and encryption secret together across deployments. Losing the application secret makes previously stored TMS credentials unreadable.
+
+The TMS sends up to 50 records per page. Write batches of up to 50 insert-only upserts to Atlas to avoid one write and one read over the network for each shipment. Repeated imports preserve revisions, reminders, outcomes and takeover state. Flush a short final batch even when upstream polling stops early. A dedicated test polls 51 events twice and verifies exactly 51 records and a preserved desk takeover.
+
+Use a dedicated application database user limited to the intended database, restrict network access to the service's published outbound ranges, and keep Atlas administrative access separate from runtime database credentials. Review AI client permissions after setup. Never put a database password in the dashboard, source control, a test fixture or issue report.
