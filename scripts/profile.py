@@ -23,10 +23,21 @@ for file in ["ndr_events.jsonl","sample_conversations.jsonl"]:
         if key in ("reason_code","brand","brand_id","language","outcome","expected_outcome","attempt","status"):
             print(key,Counter(str(r.get(key)) for r in rows if isinstance(r.get(key),(str,int))).most_common(30))
 
-# Discovery only. Filter examples with customer details from public specifications.
-for doc in ["README.md","client_brief.md","kickoff_transcript.md"]:
-    print(doc)
-    print(redact(pack.read(doc).decode()))
-source = Path("private/tms.html").read_text()
-source = re.sub(r"(?is)<(style|script).*?</\1>", "", source)
-print(redact(html.unescape(re.sub(r"<[^>]+>","",source))).strip())
+
+    if "gold" in rows[0]:
+        print(Counter(r["gold"]["action"] for r in rows))
+        print(Counter(k for r in rows for k in r["gold"]))
+        for k in ["slot","date","day","date_offset","day_offset","days_from_today","must_reject_pincode"]:
+            print(k,Counter(str(r["gold"].get(k)) if k!="must_reject_pincode" else bool(r["gold"].get(k)) for r in rows).most_common(10))
+        print("turn lengths",Counter(len(r["customer_turns"]) for r in rows))
+    else:
+        print("languages",Counter(r["customer"].get("preferred_language") for r in rows))
+        print("missing",Counter(k for r in rows for k,v in {**r["customer"],**r["address"]}.items() if not v))
+        print("attempts",Counter(r["attempt_no"] for r in rows),"pay",Counter(r["payment_mode"] for r in rows))
+        print("duplicate awbs",len(rows)-len(set(r["awb"] for r in rows)))
+        print("bad phones",sum(not re.fullmatch(r"(?:\+?91)?[6-9]\d{9}",str(r["customer"]["phone"])) for r in rows))
+        print("bad pins",sum(not re.fullmatch(r"[1-9]\d{5}",str(r["address"]["pincode"])) for r in rows))
+for doc in ["client_brief.md","kickoff_transcript.md"]:
+    for line in pack.read(doc).decode().splitlines():
+        if "Legal:" in line or "house number" in line:
+            print(line)

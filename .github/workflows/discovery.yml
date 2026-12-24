@@ -18,4 +18,5 @@ jobs:
           unzip -Z1 private/pack.zip
           curl -fsSL --retry 2 https://d2fx6o52qv8n2b.cloudfront.net/ -o private/tms.html
           grep -Eo '/v1/[a-zA-Z_/{0-9}.-]+' private/tms.html | sort -u || true
-          if test -f scripts/profile.py; then python3 scripts/profile.py; fi
+          python3 scripts/profile.py
+          python3 scripts/probe.py
