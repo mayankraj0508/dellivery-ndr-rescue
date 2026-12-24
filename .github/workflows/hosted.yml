@@ -25,10 +25,4 @@ jobs:
       - name: Wait for rolling deploy
         run: sleep 90
       - run: npm run live
-      - name: Public network reference
-        if: always()
-        run: |
-          curl -fsSL https://render.com/docs/outbound-ip-addresses -o /tmp/render.html
-          python3 -c 'import re; print(re.findall(r"(?:[0-9]+\.){3}[0-9]+/[0-9]+",open("/tmp/render.html").read())[:50])'
       - run: npm audit --omit=dev
-        if: always()
