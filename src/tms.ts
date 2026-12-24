@@ -95,10 +95,14 @@ export class Tms{
     }
   }
   async serves(pin:string){
-    if(!/^[1-9]\d{5}$/.test(pin))return false
+    return (await this.lookupPin(pin)).serviceable
+  }
+  async lookupPin(pin:string):Promise<{serviceable:boolean,city?:string}>{
+    if(!/^[1-9]\d{5}$/.test(pin))return {serviceable:false}
     const result=await this.request('pincodes/'+pin)
     if(typeof result?.serviceable!=='boolean'||(result.pincode!==undefined&&result.pincode!==pin)||result.error)throw new TmsError(502)
-    return result.serviceable
+    const city=typeof result.city==='string'?result.city.trim():undefined
+    return {serviceable:result.serviceable,city:city||undefined}
   }
   async write(awb:string,i:Intent,restart:boolean,allowed:()=>Promise<boolean>,audit:(s:string)=>void){
     const path='shipments/'+encodeURIComponent(awb)

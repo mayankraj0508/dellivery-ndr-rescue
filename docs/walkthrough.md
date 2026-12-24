@@ -5,9 +5,16 @@
 1. Sign in and search for an open sandbox AWB. Open its chat. The initial text is created in the web conversation. No phone notification is sent.
 2. On a day when tomorrow is eligible, send **kal**. Check the weekday and date, then send **shaam**. Try **nahi, parso subah** before confirming. The summary should change if the new date is eligible. Sunday and dates outside today through day three are excluded. Confirm only the final proposal.
 3. A change after booking goes to **Desk review**. Check the existing booking with dispatch before changing it. A repeated yes does nothing.
-4. For an address issue send the street and house number, a landmark and a PIN. Two negative checks transfer the chat to the desk. A lookup failure immediately goes to review without a coverage claim.
+4. For an address issue follow the partial-address check below. Two negative checks transfer the chat to the desk. A lookup failure immediately goes to review without a coverage claim.
 5. **No response** follows one reminder at 30 minutes and another 30 minutes of silence. A late customer reply resumes the flow. Click **Take over** or send a staff message to keep it paused. Check for **Desk took over**. STOP mutes the conversation permanently, including during desk handling. Closed chats have a STOP button.
 6. Compare **Web chats created** with accepted address changes and reattempts under **Rescue actions**. **Payment pending** counts accepted link requests separately. The pilot does not verify payment or delivery.
+
+## Check a partial address
+
+1. Start a fresh sandbox address issue. Send **PIN : 110033**. The reply should acknowledge 110033 and ask only for the remaining details.
+2. Send **near City Library** and **42 Model Town Road** as separate turns. If the lookup supplied no city, the next question should ask only for the city. Reply **Delhi**. You can also use a label such as **City: Delhi** when a place name is ambiguous.
+3. Check the complete summary for the street, **near City Library**, city and PIN before replying **yes**. A PIN correction invalidates the previous city. A changed summary needs a new confirmation.
+4. Check the saved TMS address. A previously completed wrong-city update needs separate desk review. The new logic does not rewrite historical shipments.
 
 ## Check a polite closure
 

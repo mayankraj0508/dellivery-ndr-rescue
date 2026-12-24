@@ -56,33 +56,6 @@ export function deliveryRequest(s:string,day:string){
   const date=parseDate(s,day)
   return !!date&&(!!slot(s)||s.split(/\s+/).length===1||/delivery|डिलीवरी|டெலிவரி/.test(s))
 }
-export function fields(raw:string,old:Record<string,string>){
-  const out={...old}
-  const pin=raw.match(/\b\d{6}\b/)?.[0]
-  if(pin)out.pincode=pin
-  if(/\b\d{5}\b/.test(raw)&&!pin)delete out.pincode
-  let s=raw.split(/[।.]/).filter(x=>/\d/.test(x)).at(-1)||raw
-  s=s.replace(/(?:pin(?:code)?|पिन(?:कोड)?|பின்(?:கோடு)?)?\s*[:\-]?\s*\b\d{6}\b/ig,'')
-    .replace(/^.*?(?:address(?: is)?|पता|முகவரி|pata(?: hai)?)\s*[:=-]?\s*/i,'').replace(/^[\s,.-]+|[\s,.-]+$/g,'')
-  // Remove the whole invalid postal field, including the label, before
-  // separating the street and landmark. A PIN-only repair preserves both.
-  if(!pin)s=s.replace(/,?\s*(?:(?:pin(?:\s*code)?|पिन(?:कोड)?|பின்(?:கோடு)?)\s*[:=-]?\s*)?\b\d{5}\s*$/i,'')
-  s=s.replace(/,\s*(?:pin|பின்|पिन)\s*$/i,'')
-  const pieces=s.split(/\s*(?:landmark(?: is)?|लैंडमार्क|அடையாளம்)\s*[:=-]?\s*/i)
-  if(pieces.length>1)out.landmark=pieces[1].trim()
-  s=pieces[0].replace(/[\s,.-]+$/,'')
-  s=s.replace(/^(?:it is|it's|correct address|new address|address|புதிய முகவரி|सही पता|पता|pata)\s*(?:is|hai|:)?\s*/i,'')
-  const split=s.match(/^(.+?)(?:,\s*|\s+)((?:near|opposite|beside|next to|behind|पास|नजदीक|सामने|அருகில்|எதிரில்)\s+.+)$/i)
-  if(split){s=split[1];out.landmark=split[2].replace(/^(?:near|opposite|beside|next to|behind)\s+/i,'')}
-  else if(pieces.length===1&&s.includes(',')&&/\d/.test(s)){
-    const parts=s.split(',').map(x=>x.trim()).filter(Boolean)
-    if(parts.length>=2){out.landmark=parts.pop()!.replace(/\s*(?:के पास|ke paas|அருகில்)$/i,'');s=parts.join(', ')}
-  }
-  if(/\d/.test(s)&&!/\d{7}/.test(s))out.line1=s
-  else if(out.line1&&s.length>2&&pieces.length===1&&!pin)out.landmark=s
-  return out
-}
-
 const schema=z.object({intent:z.enum(['reschedule','address','prepaid','refuse','abuse','other']),language:z.enum(langs),slot:z.enum(['morning','afternoon','evening','unknown'])}).strict()
 export const usage={input:0,output:0,calls:0,failed:0}
 // Only a controlled vocabulary may leave this process. Keep every free-form field local.

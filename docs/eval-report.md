@@ -1,6 +1,21 @@
 # Evaluation report
 
-## Current closure policy
+## Address corrections
+
+| Check | Result |
+|---|---|
+| Original 300 fixtures, rules only | 245/300 (81.67%) |
+| Non-address outcomes | 245/245 |
+| Address cases awaiting city | 55/55 |
+| Supplemental address runs after city and confirmation | 55/55 |
+
+The earlier 300/300 score relied on copying the shipment city. None of the 55 address scripts supplies a city, and the original mock only checks PIN syntax. The live sandbox probes for 110033 and 400013 returned a PIN, validity and serviceability without a city. The new flow asks for the city and refuses to write on a bare yes. The original scorer still requires a confirmed write plan and compares exact normalized landmark text, while the new payload also keeps “near”. Neither the original fixture data nor its scorer was changed.
+
+Run `npm run eval -- --download` for the original replay. For the separate follow-up check, extract sample_conversations.jsonl from the same pack into private/ and run `node --import tsx scripts/address-replay.ts`. This check verifies the supplied street, landmark name and PIN, the city question and absence of a premature write. It then appends a synthetic customer city and another confirmation. Its result is separate from the 300-case score.
+
+The updated live matrix selects a serviceable destination in a different city from the seed shipment. It sends the PIN first, checks the acknowledgement, supplies the street and landmark, supplies the city when omitted by the TMS, checks the confirmation and reads the changed shipment. Unit tests also cover all 24 orders of four separate parts, TMS city priority, changed PINs, legacy proposals and a city change during confirmation.
+
+## Earlier closure policy replay
 
 The rules replay returned **300/300** on the unchanged original pack, up from 281/300 with the one-warning policy. All 210 development cases and 90 held-out cases passed, including all 20 polite closures. Reproduce with `npm run eval -- --download`.
 

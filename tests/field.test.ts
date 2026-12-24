@@ -44,7 +44,7 @@ test('PIN response schema errors are not coverage decisions',async()=>{
 })
 test('two negative checks hand off, including on confirmation',async()=>{
  const c=fresh()
- await receive(c,'1 Lake Road, near Park, 500001',{serves:async()=>true},day)
+ await receive(c,'1 Lake Road, near Park, Hyderabad, 500001',{serves:async()=>true},day)
  await send(c,'yes');await send(c,'600001')
  assert.equal(c.state,'human');assert(!c.plan)
 })

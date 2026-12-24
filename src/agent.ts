@@ -1,4 +1,5 @@
 import {hash,intent,Tms,type Intent,type Ndr,type Action,type Payload} from './tms.ts'
+import {addressParts,addressPrompt,mergeAddress} from './address.ts'
 import {say} from './copy.ts'
 import * as u from './understand.ts'
 
@@ -16,6 +17,7 @@ export type Chat={
   _id:string,n:Ndr,key:string,eval:boolean,lang:u.Lang,state:State,rev:number,
   created:number,updated:number,last:number,reminded:boolean,events:Event[],draft:Payload,
   pause?:'timeout'|'desk'|'review',resume?:'open'|'confirm',pinRejects?:number,
+  citySource?:'customer'|'tms',
   action?:Action,plan?:Intent,result?:string,misses:number,closed?:number,muted?:boolean
 }
 export function event(c:Chat,by:Event['by'],text:string,now=Date.now()){
@@ -75,14 +77,21 @@ function display(date:string,lang:u.Lang){
 function offer(c:Chat,day:string){
   event(c,'agent',say('slot',c.lang)+' · '+u.dates(day).map(d=>display(d,c.lang)).join(' / '))
 }
-async function checkPin(c:Chat,tms:Pick<Tms,'serves'>){
+type Coverage=Pick<Tms,'serves'>&Partial<Pick<Tms,'lookupPin'>>
+async function checkPin(c:Chat,tms:Coverage){
+  const pin=c.draft.pincode
   try{
-    if(c.draft.pincode&&await tms.serves(c.draft.pincode))return true
+    const result=tms.lookupPin?await tms.lookupPin(pin):{serviceable:await tms.serves(pin),city:undefined}
+    if(result.serviceable){
+      if(result.city){c.draft.city=result.city;c.citySource='tms'}
+      return true
+    }
   }catch{
     event(c,'system','Coverage lookup failed')
     handoff(c,'lookup');return false
   }
   const malformed=!/^[1-9]\d{5}$/.test(c.draft.pincode||'')
+  if(c.citySource==='tms'){delete c.citySource;delete c.draft.city}
   delete c.draft.pincode
   c.state='open'
   c.pinRejects??=c.events.filter(e=>e.by==='system'&&e.text.startsWith('Unserviceable PIN rejected')).length
@@ -98,7 +107,15 @@ export function describe(c:Chat){
     c.action==='reattempt'?display(b.date,c.lang)+' · '+say(b.slot,c.lang):''
   return say(c.action!,c.lang)+(detail?' · '+detail:'')
 }
+function addressReady(c:Chat){
+  const prompt=addressPrompt(c.draft,c.lang)
+  const text=prompt||describe(c)
+  if(!safe(text)||text.length>350){handoff(c);return false}
+  if(prompt){c.state='open';event(c,'agent',prompt);return false}
+  return true
+}
 function clear(c:Chat){
+  delete c.citySource
   c.state='open';c.draft={};delete c.action;delete c.plan;delete c.result
 }
 function commit(c:Chat){
@@ -106,7 +123,7 @@ function commit(c:Chat){
   c.state='writing'
   event(c,'system','Intent recorded • '+c.action)
 }
-export async function receive(c:Chat,raw:string,tms:Pick<Tms,'serves'>,day=u.today(),model=u.understand){
+export async function receive(c:Chat,raw:string,tms:Coverage,day=u.today(),model=u.understand){
   if(c.muted||c.state==='stopped')return
   const s=raw.normalize('NFC').trim().toLowerCase()
   const stopping=u.stop(s)&&!u.injection(s)
@@ -149,22 +166,35 @@ export async function receive(c:Chat,raw:string,tms:Pick<Tms,'serves'>,day=u.tod
   if(u.deferred(s)){
     clear(c);c.result='defer';tell('defer');offer(c,day);return
   }
+  // Legacy drafts always inherited the shipment city without checking the PIN.
+  if(c.action==='address'&&!c.citySource)delete c.draft.city
+  if(c.action==='address'&&c.state==='open'&&u.yes(s)){addressReady(c);return}
   if(c.state==='confirm'&&u.yes(s)){
     if(c.action==='reattempt'&&!u.dates(day).includes(c.draft.date)){
       clear(c);offer(c,day);return
     }
-    if(c.action==='address'&&!await checkPin(c,tms))return
+    if(c.action==='address'){
+      const shown=c.draft.city
+      if(c.draft.pincode&&!await checkPin(c,tms))return
+      if(!addressReady(c))return
+      if(c.draft.city!==shown){
+        event(c,'agent',describe(c)+' — '+say('confirm',c.lang));return
+      }
+    }
     commit(c);return
   }
   if(u.no(s)&&c.state==='confirm'){clear(c);tell('redirect');return}
   if(u.yes(s)){tell('redirect');return}
   const date=u.parseDate(s,day)
   let slot=u.slot(s)
-  const guess=reopening||date||slot?undefined:await model(s)
+  const addressContext=c.action==='address'||(c.n.reason_code==='ADDRESS_ISSUE'&&!c.action)
+  const parts=addressParts(raw,c.action==='address'?c.draft:{})
+  const fragment=addressContext&&Object.keys(parts).length>0&&!date&&!slot&&!u.retryRequest(s)
+  const guess=reopening||date||slot||fragment?undefined:await model(s)
   if(!slot&&guess&&guess.slot!=='unknown'&&guess.intent==='reschedule')slot=guess.slot
   const target:Action|undefined=u.refusal(s)||guess?.intent==='refuse'?'rto':
     (u.prepaid(s)||guess?.intent==='prepaid')&&!/not (?:prepaid|online)|no online|online nahi/.test(s)?'payment-mode':
-    (u.address(s)&&!(date&&slot&&!/\d{6}/.test(s)))||guess?.intent==='address'||(c.n.reason_code==='ADDRESS_ISSUE'&&!date&&/\d/.test(s))?'address':
+    (u.address(s)&&!(date&&slot&&!/\d{6}/.test(s)))||fragment||guess?.intent==='address'||(c.n.reason_code==='ADDRESS_ISSUE'&&!date&&/\d/.test(s))?'address':
     date||slot||guess?.intent==='reschedule'||u.retryRequest(s)||reopening?'reattempt':
     c.state==='open'&&c.action==='address'?'address':undefined
   if(!target){
@@ -192,11 +222,16 @@ export async function receive(c:Chat,raw:string,tms:Pick<Tms,'serves'>,day=u.tod
     }
   }
   if(target==='address'){
-    c.draft={...u.fields(raw,c.draft),city:c.n.address.city}
-    const b=c.draft
-    if((b.pincode||/\b\d{5}\b/.test(s))&&!await checkPin(c,tms))return
-    if(!b.line1||!b.landmark||!b.pincode){tell('ADDRESS_ISSUE');return}
-    if(!safe(describe(c))||describe(c).length>350){handoff(c);return}
+    if(parts.pincode&&c.draft.pincode&&parts.pincode!==c.draft.pincode){
+      delete c.draft.city;delete c.citySource
+    }
+    if(parts.city){
+      if(c.citySource==='tms')delete parts.city
+      else c.citySource='customer'
+    }
+    c.draft=mergeAddress(c.draft,parts)
+    if(parts.pincode&&!await checkPin(c,tms))return
+    if(!addressReady(c))return
   }
   if(target==='rto')c.draft={reason:'Customer confirmed refusal'}
   if(target==='payment-mode')c.draft={mode:'prepaid'}

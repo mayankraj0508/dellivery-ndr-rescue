@@ -1,5 +1,13 @@
 # Implementation status
 
+## Address corrections
+
+The agent checks the new PIN using the TMS and uses the returned city when available. Otherwise the customer must supply the city. The original shipment city is never copied into the new address. When a PIN changes, the previous PIN’s city is dropped. Older pending proposals without city provenance also require a verified or customer-supplied city and fresh confirmation. Already completed shipments are unchanged.
+
+The customer can send the house number and street, landmark, city and PIN in separate messages. Each reply acknowledges retained values and asks for the remaining fields in the conversation language. The confirmation and TMS payload preserve landmark wording such as “near Library”. The confirmation guard repeats coverage validation. A change in the TMS city triggers a revised proposal.
+
+See the [current replay results](eval-report.md#address-corrections) for why the original address scripts now stop before confirmation.
+
 ## December 24 field fixes
 
 The [live sandbox](https://dellivery-ndr-rescue-5wrv.onrender.com) uses Render on main. Application revision 721593d removed the temporary diagnostic startup calls. No additional secret variables are needed. The service retrieves the desk tenant key from an encrypted Atlas document when TMS_API_KEY is absent. The server no longer copies environment secrets to a file.
@@ -16,7 +24,7 @@ The [live sandbox](https://dellivery-ndr-rescue-5wrv.onrender.com) uses Render o
 | 400012 | true | true | true |
 
 - Valid date-only replies retain the date and ask for a slot. The confirmation guard checks today through day three in IST, excluding Sundays. After a successful booking, requests for a different slot go to the desk.
-- The first abusive message closes the automated conversation politely and clears the pending proposal. A clear new scheduling, address or payment request can reopen an abuse closure, including an older stored one. A bare yes, another insult or unrelated text cannot reopen it. STOP stays permanent. Desk-owned conversations remain paused. See the [evaluation report](eval-report.md) for the restored 300/300 pack result.
+- The first abusive message closes the automated conversation politely and clears the pending proposal. A clear new scheduling, address or payment request can reopen an abuse closure, including an older stored one. A bare yes, another insult or unrelated text cannot reopen it. STOP stays permanent. Desk-owned conversations remain paused. See the [evaluation report](eval-report.md) for the earlier closure-policy result.
 - Rescue actions count resolved reattempts and address changes divided by all non-evaluation chats. The desk reports link requests as payment pending and labels web openings explicitly.
 - The original main workflow [already passed](https://github.com/mayankraj0508/dellivery-ndr-rescue/actions/runs/51542118401). No failing build was reproducible. Local checks on the application update included 63 passing tests, a TypeScript and web build, Chromium login, timeout label, late mobile proposal, takeover and staff reply, plus the sandbox crash recovery test.
 
