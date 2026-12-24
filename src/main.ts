@@ -40,6 +40,10 @@ async function boot(){
     task.on('exit',code=>console.log('Model replay exit',code))
   }
   const key=env.TMS_API_KEY!
+  if(env.RENDER){
+    import('../scripts/check-tenant.ts').then(m=>m.inspect(key,['846003','560001'])).catch(()=>console.warn('Coverage check failed'))
+    import('../scripts/fresh.ts').then(m=>m.benchmark(true)).catch(()=>console.warn('Fresh results failed'))
+  }
   if(env.RENDER_EXTERNAL_URL){
     const url=env.RENDER_EXTERNAL_URL+'/api/events/'+env.WEBHOOK_TOKEN
     const registry=db.db().collection('registry')
