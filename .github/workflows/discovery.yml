@@ -1,0 +1,21 @@
+name: Check challenge inputs
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/discovery.yml', 'scripts/profile.py']
+permissions:
+  contents: read
+jobs:
+  profile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check input availability without publishing raw data
+        run: |
+          mkdir -p private
+          curl -fsSL --retry 2 https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797841775583-dellivery_pack_v1.1.zip -o private/pack.zip
+          unzip -Z1 private/pack.zip
+          curl -fsSL --retry 2 https://d2fx6o52qv8n2b.cloudfront.net/ -o private/tms.html
+          grep -Eo '/v1/[a-zA-Z_/{0-9}.-]+' private/tms.html | sort -u || true
+          if test -f scripts/profile.py; then python3 scripts/profile.py; fi
