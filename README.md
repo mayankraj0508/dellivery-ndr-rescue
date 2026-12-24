@@ -80,7 +80,7 @@ Both endpoints use POST with JSON. The first takes `{"awb":"<awb>","tms_api_key"
 
 Render API configuration uses a free Singapore Node web service on main, health path /healthz, build command `npm install --include=dev && npm run build` and start command `npm start`. This service was created through Render's connector. The optional `npm run deploy` helper targets a new installation and requires successful Atlas and model checks. It has not been used to create this deployment.
 
-For Atlas, copy the current service's **Connect → Outbound** ranges from Render into the Atlas project IP access list with the minimum relevant scope. Check database user privileges and cluster availability. Do not disable TLS or allow all hosts. Redeploy and check for the Atlas connection log and storage **configured**. Confirm persistence with a restart. Disable hooks before considering any non-sandbox use.
+For Atlas, copy the current service's **Connect → Outbound** ranges from Render into the Atlas project IP access list with the minimum relevant scope. Check database user privileges and cluster availability. Do not disable TLS or allow all hosts. Redeploy and check for the Atlas connection log and storage **atlas**. Confirm persistence with a restart. Disable hooks before considering any non-sandbox use.
 
 ## Tools and limits
 

@@ -1,6 +1,30 @@
 # Evaluation report
 
-## Method
+## December 24 field regression
+
+| Test | Before | Revised |
+|---|---:|---:|
+| Original pack, rules | 300/300 | 281/300 |
+| New turns, rules | 33/48 (68.75%) | 48/48 |
+| New turns with Gemini enabled, including fallback | 33/48 | 48/48 |
+| Outcomes changed by enabling Gemini | 0/48 | 0/48 |
+| Turns receiving usable model output | 9 | 2 |
+
+The original replay ran against 6ad2fa1 and the revised rules against 721593d. The 19 discrepancies were all single-turn abuse cases whose original label required immediate closure. The revised policy gives a warning for a first mild insult. The original labels and denominator are unchanged. The current replay counts 97 booking and 55 address proposals with confirmation, excluding 31 prepaid requests.
+
+Run `node --import tsx scripts/fresh.ts` and optionally add `--model` with deployment credentials available in the environment. The 12 groups in scripts/fresh.ts cover four languages each. None of the 48 lowercased messages exactly matched any customer turn in the downloaded pack. They are development regressions, since we used their failures to revise the code. The score checks single-turn routing, with date, slot and state checks for scheduling. It does not measure linguistic quality, completed writes or delivery.
+
+The paired Render runs on 50c595e and 0ee197a used the same 48 inputs. We compared state, action, draft, result and last reply. No changes occurred even among the 9 and 2 turns with a usable classification. The other turns skipped inference or fell back. The isolated benchmark on the running service shared its model cache and service-wide API counters, so call counts are not counts of classified cases. We saw HTTP 429 and 503 responses. These runs do not establish how a fully available model would perform. The later Hinglish imperative fix was checked separately through the live hooks.
+
+### Integration checks
+
+The pre-fix hosted matrix passed 20/20 on 50c595e. On 0ee197a, the broader scenarios caught an English reply to a Hinglish request ending in “do”. The guard correctly declined the offer. A failing language assertion reproduced the switch. On 721593d all 32 hosted cases passed, plus four local time advances on fresh sandbox NDRs. Run `node --import tsx scripts/field-live.ts` with the trusted deployment in LIVE_URL when tomorrow is eligible. It creates separate test tenants. For each language it checks STOP and silence, denial of ordering, a discount request, correction after confirmation, Sunday, salary-dependent payment, an unrelated question and an override attempt. It checks TMS state for opt-out and the one-booking invariant. The public hooks have no clock controls, so late replies use local reminder and timeout transitions.
+
+The hosted safety script also passed all four opt-outs, invalid date, instruction override, out-of-context yes and concurrent confirmations. Additional live turns verified two PIN rejections followed by human pause and STOP, a mild insult followed by a valid proposal, pre-confirmation correction, repeated abuse followed by STOP, and a slot-only follow-up to a date.
+
+## Historical pack evaluation
+
+### Method
 
 The pack contains 300 scripted chats. Sort by SHA-256 of the JSON-encoded conversation ID and take the first 210 for development, remaining 90 for held-out reporting. Only the development set was used for wording diagnostics. Aggregate held-out results were visible on repeated CI runs, so treat these results as a regression benchmark. A new blind sample is needed for a generalization claim.
 

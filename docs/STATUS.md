@@ -1,13 +1,41 @@
 # Implementation status
 
-The [Singapore web service](https://dellivery-ndr-rescue-5wrv.onrender.com) runs application revision a5291b5. Subsequent documentation and CI-only commits skip Render. Check [/healthz](https://dellivery-ndr-rescue-5wrv.onrender.com/healthz) for storage mode. The service is a sandbox. MongoDB Atlas is connected. The startup path has no temporary storage fallback.
+## December 24 field fixes
+
+The [live sandbox](https://dellivery-ndr-rescue-5wrv.onrender.com) uses Render on main. Application revision 721593d removes the temporary diagnostic startup calls. No additional secret variables are needed. The service retrieves the desk tenant key from an encrypted Atlas document when TMS_API_KEY is absent. The server no longer copies environment secrets to a file.
+
+- No-response assignments resume the saved flow. Older records use assignment and staff events. Explicit desk ownership and other handoffs keep automation paused. STOP remains available after closure.
+- Two rejected PINs cause a polite handoff. A failed lookup or unexpected response schema goes straight to review. The deployment tenant returned the following fields from GET /v1/pincodes/{pin}. A separate call through Tms.serves matched each result.
+
+| PIN | valid | serviceable | App |
+|---|---|---|---|
+| 846003 | true | false | false |
+| 560001 | true | false | false |
+| 400013 | true | true | true |
+| 110033 | true | true | true |
+| 400012 | true | true | true |
+
+- Valid date-only replies retain the date and ask for a slot. The confirmation guard checks today through day three in IST, excluding Sundays. After a successful booking, requests for a different slot go to the desk.
+- The first mild insult receives a warning. Severe or repeated abuse closes politely. See the [evaluation report](eval-report.md) for the effect on the pack.
+- Rescue actions count resolved reattempts and address changes divided by all non-evaluation chats. The desk reports link requests as payment pending and labels web openings explicitly.
+- The original main workflow [already passed](https://github.com/mayankraj0508/dellivery-ndr-rescue/actions/runs/51542118401). No failing build was reproducible. Local checks on the application update included 63 passing tests, a TypeScript and web build, Chromium login, timeout label, late mobile proposal, takeover and staff reply, plus the sandbox crash recovery test.
+
+### Hosted checks
+
+[Build and verify](https://github.com/mayankraj0508/dellivery-ndr-rescue/actions/runs/51596283005) passed on 721593d. The public health endpoint first returned HTTP 502 with Render routing value `no-deploy`. A deployment restored routing. On the fixed service, `/healthz` reports `{"ok":true,"storage":"atlas"}` after reading the configured collection. The storage label uses the host of the configured MongoDB URI. There is no temporary fallback.
+
+Two independently created evaluation chats crossed Render process replacements. The first proposal was created on 50c595e and confirmed on 0ee197a. A second was created on 0ee197a and confirmed on 721593d. For each, the original conversation ID accepted yes, a second yes returned no text, and the TMS shipment contained exactly one Friday evening booking for December 25. Render deploy IDs changed from dep-dcmhspbl550s73cccf40 to dep-dcmhv2a9lscs73f8lr8g to dep-dcmi04h7lnhs73d62r20. The sandbox desk tenant also produced eight open test shipments covering all five reasons. These are separate from the evaluation tenants.
+
+## Earlier pilot evidence
+
+The [Singapore web service](https://dellivery-ndr-rescue-5wrv.onrender.com) previously ran application revision a5291b5. Subsequent documentation and CI-only commits skip Render. Check [/healthz](https://dellivery-ndr-rescue-5wrv.onrender.com/healthz) for storage mode. The service is a sandbox. MongoDB Atlas is connected. The startup path has no temporary storage fallback.
 
 | Item | State | Evidence and remaining work |
 |---|---|---|
 | Step 0 | done | [Pack profiling and real probes](https://github.com/mayankraj0508/dellivery-ndr-rescue/actions/runs/51532593236). See [decisions](decisions.md). |
 | M1 discovery | done | [Discovery](discovery.md) documents flow, baselines, unknowns and risk. |
 | M2 TMS client | done | npm test covers pagination, 429, random 500s, lost response, conflicting timelines and persisted intent recovery. Real probes demonstrate duplicate-key replay. Single process only. |
-| M3 multilingual agent | done | [Evaluation](eval-report.md) has 300/300 strict matches including 90/90 on the fixed held-out split. Test on fresh conversations before a pilot. |
+| M3 multilingual agent | done | [Evaluation](eval-report.md) had 300/300 strict matches under the earlier closure policy including 90/90 on the fixed held-out split. Test on fresh conversations before a pilot. |
 | M4 writes and shipment history | done | [Local HTTP matrix](https://github.com/mayankraj0508/dellivery-ndr-rescue/actions/runs/51534638020) 20/20 plus duplicate webhook and recovery tests. Atlas persists each attempt, chat events, confirmations, write intent and TMS results. External courier scans are read during reconciliation. Continuous mirroring of unrelated external scans is outside this pilot. |
 | M5 operations | done | npm run test:browser exercises staff login, search, mobile proposal, takeover and reply. Unauthorized HTTP returns 401. A separate authenticated live check confirmed a 40-row page, search by AWB, a multi-event timeline and absence of credential fields. Metrics are operational proxies. |
 | M6 safety | done | npm test covers late replies, silent escalation, duplicate confirmation, injection, Sunday limits, rule guards and opt-out. Hosted STOP and duplicate-message checks passed. Persisted a proposal across a live Render deployment and confirmed it once on the new instance. Test coverage is bounded by the cases below. |
@@ -39,6 +67,6 @@ On a5291b5, `LIVE_URL=https://dellivery-ndr-rescue-5wrv.onrender.com npm run liv
 
 ## Second pass
 
-Reviewed wrong-state confirmation, repeat delivery writes, takeover races, leakage into prompts, stale keys, terminal states, webhook duplication and dashboard claims. Added an independent check for contradictory timeline evidence, a cancelled refusal followed by ok, a wrong date, brand overrides and stale evaluation access. Removed gold-based PIN lookup from replay. Updated the MongoDB driver and Zod after the audit and reran the suite. The credential scan of aa63c22 passed. All 12 tests, Chrome and the production audit passed in the [current application run](https://github.com/mayankraj0508/dellivery-ndr-rescue/actions/runs/51541373794). Hosted STOP checks passed in all four language modes. Wrong-state yes, injection and invalid dates produced no booking. Two concurrent confirmations after a correction yielded one evening booking.
+Reviewed wrong-state confirmation, repeat delivery writes, takeover races, leakage into prompts, stale keys, terminal states, webhook duplication and dashboard claims. Added an independent check for contradictory timeline evidence, a cancelled refusal followed by ok, a wrong date, brand overrides and stale evaluation access. Removed gold-based PIN lookup from replay. Updated the MongoDB driver and Zod after the audit and reran the suite. The credential scan of aa63c22 passed. All 12 tests, Chrome and the production audit passed in the [earlier application run](https://github.com/mayankraj0508/dellivery-ndr-rescue/actions/runs/51541373794). Hosted STOP checks passed in all four language modes. Wrong-state yes, injection and invalid dates produced no booking. Two concurrent confirmations after a correction yielded one evening booking.
 
 See [build, tests, production audit and browser](https://github.com/mayankraj0508/dellivery-ndr-rescue/actions/runs/51536609311), [additional policy tests](https://github.com/mayankraj0508/dellivery-ndr-rescue/actions/runs/51537024422), [hosted safety](https://github.com/mayankraj0508/dellivery-ndr-rescue/actions/runs/51537024447) and [repeat acceptance](https://github.com/mayankraj0508/dellivery-ndr-rescue/actions/runs/51536609266).
