@@ -6,28 +6,32 @@ The pack contains 300 scripted chats. Sort by SHA-256 of the JSON-encoded conver
 
 Replay customer turns with a frozen Tuesday, 6 January 2026 IST. Advance the silent cases through both timers. The mock PIN check accepts syntactically valid six-digit Indian PINs. The TMS matrix separately checks real coverage. Require the correct action, a confirmed plan for every mutation, exact date and slot, and normalized house line, landmark and PIN on address cases. Check an initial rejection when flagged. The mock stops at the first confirmed plan. It cannot prove actual delivery or measure WhatsApp reach.
 
-Run `npm run eval -- --download` for rules only. Add `--model` and configure LLM_API_KEY and GEMINI_MODEL for inference. The [CI baseline](https://github.com/mayankraj0508/dellivery-ndr-rescue/actions/runs/51536045596) and Render model replay of commit 40358bd agree.
+Run `npm run eval -- --download` for rules only. Add `--model` and configure LLM_API_KEY and GEMINI_MODEL for inference. The [CI run](https://github.com/mayankraj0508/dellivery-ndr-rescue/actions/runs/51537976347) and model-enabled replay of application revision f34dbd3 matched all 300 scripted outcomes. Each row below gives correct outcomes over cases. The fixture set contains repeated linguistic patterns and small subgroups, especially Tamil. These results do not estimate performance on new brands or unscripted messages.
 
-| Slice | Development | Held out | Overall |
+| Slice | Development | Held out | Overall accuracy |
 |---|---:|---:|---:|
-| All | 194/210 | 79/90 | 273/300 (91.0%) |
-| English | 60/65 | 23/29 | 83/94 (88.3%) |
-| Hinglish | 55/60 | 25/28 | 80/88 (90.9%) |
-| Hindi | 46/48 | 21/21 | 67/69 (97.1%) |
-| Tamil | 33/37 | 10/12 | 43/49 (87.8%) |
-| Customer unreachable | 73/76 | 25/25 | 98/101 (97.0%) |
-| Address issue | 35/44 | 16/26 | 51/70 (72.9%) |
+| All | 210/210 | 90/90 | 300/300 (100%) |
+| English | 65/65 | 29/29 | 94/94 (100%) |
+| Hinglish | 60/60 | 28/28 | 88/88 (100%) |
+| Hindi | 48/48 | 21/21 | 69/69 (100%) |
+| Tamil | 37/37 | 12/12 | 49/49 (100%) |
+| Customer unreachable | 76/76 | 25/25 | 101/101 (100%) |
+| Address issue | 44/44 | 26/26 | 70/70 (100%) |
 | Future delivery | 33/33 | 14/14 | 47/47 (100%) |
-| Customer refused | 28/30 | 15/15 | 43/45 (95.6%) |
-| COD not ready | 25/27 | 9/10 | 34/37 (91.9%) |
+| Customer refused | 30/30 | 15/15 | 45/45 (100%) |
+| COD not ready | 27/27 | 10/10 | 37/37 (100%) |
 
-The initial scorer reported 144 matches. Normalizing the opt-out action label corrected 15 false negatives. Development review then improved compound confirmations, distinction between conversational frustration and opt-out, non-delivery topics and address structure. Remaining errors comprise 19 inaccurate address field sets, 5 missed polite closures and 3 prepaid requests redirected. Held-out failures comprise 10 address cases and one prepaid request. Collect house line, landmark and PIN separately when parsing confidence is low. Audit before expanding the address path.
+## Failure analysis
+
+The initial scorer reported 144 matches. Normalizing the opt-out label corrected 15 false negatives. Subsequent confirmation, topic and address handling changes brought the [previous baseline](https://github.com/mayankraj0508/dellivery-ndr-rescue/actions/runs/51536045596) to 273. It missed 19 address field sets, 5 polite closures and 3 prepaid requests. Development-only inspection with addresses masked revealed that introductory wording survived in some street lines. An invalid postal label could become the landmark and displace the correct field. The parser now removes those wrappers before extracting fields. The vocabulary update covers Tamil payment inflections and additional abusive terms. New synthetic regression tests include a PIN correction followed by a landmark change. No conversation IDs or gold answers enter the agent.
 
 ## Measured token usage and cost
 
-Render successfully classified a test message using gemini-3.1-flash-lite. The subsequent 300-case model run recorded 12 responses with usage, 805 input and 246 output tokens, and 105 unsuccessful model attempts. Remaining turns were local, cached or skipped. Errors include transport and decoding failures. The aggregate does not separate the causes. This is a fallback-heavy result. There is no measured improvement over rules alone.
+Render verified gemini-3.1-flash-lite on a classification call. An earlier Render replay recorded 805 input and 246 output tokens with 105 failed attempts. Its cached and fallback paths still matched 273 cases. The final Cloud workspace run used the same model with a per-process cache and rate-limit cooldown. It recorded **2,157 input and 629 output tokens** across 32 responses, with three failed attempts including HTTP 429. Other turns used rules, cached classifications or fallback. Rules alone achieved the same outcome score, so this dataset shows no incremental model lift.
 
-At the [Gemini standard text rates](https://ai.google.dev/gemini-api/docs/pricing) of $0.25 and $1.50 per million input and output tokens respectively, measured usage represents $0.00057025. At an illustrative ₹85/USD that is ₹0.04847 in total or **₹0.000301 per correct rescue candidate**. Denominator 161 comprises 97 correct reschedules, 36 address updates and 28 prepaid requests. Excludes failures with no usage response, startup checks, messaging, hosting and people. This is a list-price estimate, not an invoice or a cost per prevented return. Use INPUT_USD_M, OUTPUT_USD_M and INR_USD for sensitivity checks. For finance, divide all costs by incremental delivered shipments compared with control after terminal scans.
+At [standard text prices](https://ai.google.dev/gemini-api/docs/pricing) of $0.25 and $1.50 per million input and output tokens, the measured cost is (2,157 × 0.25 + 629 × 1.50) / 1,000,000 = $0.00148275. At an illustrative ₹85/USD this is ₹0.12603 total or **₹0.000689 per correct rescue candidate**. The denominator is 183 confirmed correct cases, comprising 97 reschedules, 55 address updates and 31 prepaid requests. Excludes unreported failures, startup checks, infrastructure, messaging and people. This estimate applies to the cached replay. The TMS has no proof of delivery in these fixtures. For a realized cost, divide full spend by incremental delivered shipments versus a control after terminal scans.
+
+Reproduce with `INPUT_USD_M=0.25 OUTPUT_USD_M=1.50 INR_USD=85 npm run eval -- --download --model`. Rates and availability vary.
 
 ## Operational evidence
 

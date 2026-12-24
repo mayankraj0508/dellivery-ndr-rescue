@@ -33,7 +33,7 @@ The client uses a separate rolling request budget per key. An ambiguous response
 Use Node 22.14 or newer, npm, a reachable MongoDB database and a sandbox TMS tenant. For local development copy .env.example to .env, restrict access to the file and generate independent random values for the three application secrets. Keep the same APP_SECRET across restarts. Without TMS_API_KEY the server can create a sandbox tenant on first boot and reuse its encrypted key from a desk row.
 
 ```sh
-npm install
+npm ci
 npm run build
 npm start
 ```
@@ -46,11 +46,14 @@ npm run test:browser
 npm run eval -- --download
 npm run eval -- --download --model
 npm run live -- --local
+node --import tsx scripts/restart.ts
 LIVE_URL=https://dellivery-ndr-rescue-5wrv.onrender.com npm run live
 npm audit --omit=dev
 ```
 
-The last two live tests create disposable sandbox tenants and perform real sandbox writes. Use only a trusted destination for LIVE_URL. Each group is paced to share the 30/minute limit with the app.
+The live matrices and restart test create disposable sandbox tenants and perform real sandbox writes. Use only a trusted destination for LIVE_URL. Each group is paced to share the 30/minute limit with the app.
+
+The restart test ends a child process immediately after the server accepts a reschedule. The parent recovers the persisted intent against the same local MongoDB and verifies that there is one booking and no additional POST. Run it only against the sandbox.
 
 ## Configuration
 
