@@ -16,8 +16,12 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-audit --no-fund
+      - name: Production advisory summary
+        run: npm audit --omit=dev || true
+      - run: python3 scripts/pricing.py || true
       - run: npm run build
       - run: npm test
+      - run: npm run test:browser
       - name: Replay fixtures with local rules
         if: hashFiles('scripts/eval.ts') != ''
         run: |
