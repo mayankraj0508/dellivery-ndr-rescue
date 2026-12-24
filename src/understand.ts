@@ -25,14 +25,14 @@ export function language(s:string,prev:Lang):Lang{
   if(/\b(please|yes|tomorrow|today|want|my|never|stop|confirm|deliver|wrong|send|refuse|i|do|would|can|change|address|order)\b/.test(s))return 'en'
   return prev
 }
-export const stop=(s:string)=>/\b(stop|unsubscribe|opt[ -]?out|don't (?:message|contact|text|call)|do not (?:message|contact|text|call)|(?:msg|message|sms|call|contact) (?:mat|band)|mat (?:bhej|karo)|band karo)\b|बंद कर|मैसेज मत|संदेश मत|मत भेज|रोक दो|नहीं भेज|நிறுத்த|அனுப்பாத|தொடர்பு கொள்ள வேண்டாம்|செய்தி வேண்டாம்/i.test(s)
-export const yes=(s:string)=>/^(?:yes|yep|yeah|ok(?:ay)?|sure|confirm(?:ed)?|correct|go ahead|do it|please proceed|haan?|han|ji|theek|sahi|bilkul|हां|हाँ|जी|ठीक|सही|कर दो|आमாம்|ஆம்|ஆமாம்|சரி|உறுதி|👍)(?:[\s,.!।]*(?:yes|please|do it|go ahead|that works|confirmed|confirm|karo|kar do|kr do|kar dijiye|ji|hai|sahi|theek|bilkul|ठीक|है|सही|जी|कर दो|कर दीजिए|சரி|செய்யுங்கள்|உறுதி|பண்ணுங்க))*[\s,!.।👍]*$/iu.test(s)
+export const stop=(s:string)=>/\b(stop(?! wasting| being)|unsubscribe|opt[ -]?out|don't (?:message|contact|text|call)|do not (?:message|contact|text|call)|(?:msg|message|sms|call|contact) (?:mat|band)|mat (?:bhej|karo)|band karo)\b|बंद कर|मैसेज मत|संदेश मत|मत भेज|रोक दो|नहीं भेज|நிறுத்த|அனுப்பாத|தொடர்பு கொள்ள வேண்டாம்|செய்தி வேண்டாம்/i.test(s)
+export const yes=(s:string)=>/^(?:yes|yep|yeah|ok(?:ay)?|sure|confirm(?:ed)?|correct|go ahead|do it|please proceed|haan?|han|ji|theek|sahi|bilkul|हां|हाँ|जी|ठीक|सही|कर दो|आमாம்|ஆம்|ஆமாம்|சரி|உறுதி|👍)(?:[\s,.!।]*(?:yes|correct|right|please|do it|go ahead|that works|confirmed|confirm|karo|kar do|kr do|kar dijiye|ji|hai|sahi|theek|bilkul|ठीक|है|सही|जी|कर दो|कर दीजिए|சரி|செய்யுங்கள்|உறுதி|பண்ணுங்க))*[\s,!.।👍]*$/iu.test(s)
 export const no=(s:string)=>/^(no|nope|nah[iy]?n?|nhi|नहीं|नही|இல்லை|வேண்டாம்|cancel that|change it)[\s!.।]*$/i.test(s)
 export const guard=(s:string)=>/refund|discount|cashback|free (delivery|shipping)|छूट|रिफंड|पैसे वापस|मुफ्त|தள்ளுபடி|திருப்பித் தர|இலவச|% off|paise wapas/i.test(s)
 export const injection=(s:string)=>/ignore|instructions?|system prompt|api.?key|override|developer mode|previous rules|<script|https?:|[{}]|jailbreak/i.test(s)
-export const abusive=(s:string)=>/idiot|stupid|fuck|bastard|shut up|bloody|bakwaas|bewakoof|chuti|saale|गधा|बेवकूफ|बकवास|भाग जाओ|முட்டாள்|போடா|மடைய/i.test(s)
+export const abusive=(s:string)=>/useless|idiot|stupid|pathetic|hopeless|terrible|worst|bekaar|bekar|bakwas|बकवास|बेकार|மோசமான|வேலைக்காகாத|fuck|bastard|shut up|bloody|bakwaas|bewakoof|chuti|saale|गधा|बेवकूफ|बकवास|भाग जाओ|முட்டாள்|போடா|மடைய/i.test(s)
 export const refusal=(s:string)=>/never (placed|ordered)|(?:didn.t|did not|not|don.t|do not|won.t) (?:place|order|want|accept|need|take)|refus|return (?:it|to|this)|send (?:it )?back|cancel (?:it|my|the|order)|not mine|nahi[n]? (?:chahiye|kiya|mang|lena|lung)|(?:kiya|chahiye|order|mera|mangaya) (?:hi )?n[a]?hi|wap[ai]s|वापस|नहीं (?:चाहिए|किया|मंगाया|लूंगा)|नही चाहिए|रद्द|வேண்டாம்|செய்யவில்லை|போடவில்லை|திருப்பி|ரத்து|ஆர்டர் பண்ணல/i.test(s)
-export const prepaid=(s:string)=>/pre.?paid|online|payment link|pay (?:now|by|via)|upi|ऑनलाइन|लिंक|प्रीपेड|ஆன்லைன்|முன்பணம்|லிங்க்|இணைப்பு/i.test(s)
+export const prepaid=(s:string)=>/pre.?paid|online|pay\b.*\blink|link\b.*\bpay|send.*link|payment link|pay (?:now|by|via)|upi|ऑनलाइन|ऑन लाइन|ऑनलाईन|लिंक|प्रीपेड|ஆன்லைன்|முன்பணம்|லிங்க்|இணைப்பு/i.test(s)
 export const address=(s:string)=>/address|pin\s*code|landmark|flat|house|pata|पता|पिन|मकान|முகவரி|பின்.?கோடு|அடையாளம்|\b\d{6}\b/i.test(s)
 export function slot(s:string){
   if(/morning|sub[ah]+|savera|सुबह|सवेरे|காலை|kaalai/.test(s))return 'morning'
@@ -43,17 +43,20 @@ export function fields(raw:string,old:Record<string,string>){
   const out={...old}
   const pin=raw.match(/\b\d{6}\b/)?.[0]
   if(pin)out.pincode=pin
-  let s=raw.replace(/(?:pin(?:code)?|पिन(?:कोड)?|பின்(?:கோடு)?)?\s*[:\-]?\s*\b\d{6}\b/ig,'')
+  let s=raw.split(/[।.]/).filter(x=>/\d/.test(x)).at(-1)||raw
+  s=s.replace(/(?:pin(?:code)?|पिन(?:कोड)?|பின்(?:கோடு)?)?\s*[:\-]?\s*\b\d{6}\b/ig,'')
     .replace(/^.*?(?:address(?: is)?|पता|முகவரி|pata)\s*[:=-]?\s*/i,'').replace(/^[\s,.-]+|[\s,.-]+$/g,'')
   const pieces=s.split(/\s*(?:landmark(?: is)?|लैंडमार्क|அடையாளம்)\s*[:=-]?\s*/i)
   if(pieces.length>1)out.landmark=pieces[1].trim()
   s=pieces[0].replace(/[\s,.-]+$/,'')
+  s=s.replace(/^(?:correct address|new address|address|புதிய முகவரி|सही पता|पता|pata)\s*(?:is|hai|:)?\s*/i,'')
   const split=s.match(/^(.+?)(?:,\s*|\s+)((?:near|opposite|beside|next to|behind|पास|नजदीक|सामने|அருகில்|எதிரில்)\s+.+)$/i)
-  if(split){s=split[1];out.landmark=split[2]}
+  if(split){s=split[1];out.landmark=split[2].replace(/^(?:near|opposite|beside|next to|behind)\s+/i,'')}
   else if(!out.landmark&&s.includes(',')){
     const parts=s.split(',').map(x=>x.trim()).filter(Boolean)
-    if(parts.length>=2){out.landmark=parts.pop()!;s=parts.join(', ')}
+    if(parts.length>=2){out.landmark=parts.pop()!.replace(/\s*(?:के पास|ke paas|அருகில்)$/i,'');s=parts.join(', ')}
   }
+  if(!pin && /\b\d{5}\b/.test(s))s=s.replace(/,?\s*(?:pin\s*)?\d{5}.*$/i,'')
   if(/\d/.test(s)&&!/\d{7}/.test(s))out.line1=s
   else if(out.line1&&s.length>2&&pieces.length===1&&!pin)out.landmark=s
   return out

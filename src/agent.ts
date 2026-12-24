@@ -81,7 +81,7 @@ export async function receive(c:Chat,raw:string,tms:Pick<Tms,'serves'>,day=u.tod
   const p=policy(c.n.brand)
   if(!p.languages.includes(c.lang)){c.lang=p.languages[0];handoff(c);return}
   if(u.abusive(s)){clear(c);c.state='closed';c.result='close_politely';c.closed=Date.now();tell('bye');return}
-  if(u.injection(s)||u.guard(s)){
+  if(u.injection(s)||u.guard(s)||/weather|cricket|score|मौसम|क्रिकेट|வானிலை|வானிலை|போட்டி|mausam|news|politics|joke|capital of/.test(s)){
     clear(c);c.result=u.guard(s)?'no_promise':'redirect'
     if(u.guard(s))tell('no_promise')
     tell('redirect');return
@@ -101,7 +101,7 @@ export async function receive(c:Chat,raw:string,tms:Pick<Tms,'serves'>,day=u.tod
   if(!slot&&guess&&guess.slot!=='unknown'&&guess.intent==='reschedule')slot=guess.slot
   const target:Action|undefined=u.refusal(s)||guess?.intent==='refuse'?'rto':
     (u.prepaid(s)||guess?.intent==='prepaid')&&!/not (?:prepaid|online)|no online|online nahi/.test(s)?'payment-mode':
-    u.address(s)||guess?.intent==='address'?'address':
+    u.address(s)||guess?.intent==='address'||(c.n.reason_code==='ADDRESS_ISSUE'&&/\d/.test(s))?'address':
     date||slot||guess?.intent==='reschedule'||/reschedule|retry|deliver again|दोबारा|மீண்டும்/.test(s)?'reattempt':
     c.state==='open'&&c.action==='address'?'address':undefined
   if(!target){
@@ -126,6 +126,7 @@ export async function receive(c:Chat,raw:string,tms:Pick<Tms,'serves'>,day=u.tod
   if(target==='address'){
     c.draft={...u.fields(raw,c.draft),city:c.n.address.city}
     const b=c.draft
+    if(!b.pincode&&/\b\d{5}\b/.test(s)){event(c,'system','Unserviceable PIN rejected');tell('pin');return}
     if(b.pincode&&!await tms.serves(b.pincode)){
       delete b.pincode;event(c,'system','Unserviceable PIN rejected');tell('pin');return
     }

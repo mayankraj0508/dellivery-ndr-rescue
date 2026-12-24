@@ -8,18 +8,22 @@ import {Tms} from './tms.ts'
 import type {Chat} from './agent.ts'
 import {setTimeout as pause} from 'node:timers/promises'
 
+let phase='configuration'
 async function boot(){
   const env=process.env
   for(const k of ['MONGODB_URI','OPS_TOKEN','APP_SECRET','WEBHOOK_TOKEN']){
     if(!env[k])throw Error('incomplete config')
   }
+  phase="Atlas connection"
   const db=await new MongoClient(env.MONGODB_URI!,{serverSelectionTimeoutMS:12000}).connect()
+  phase="TMS tenant"
   const service=new Service(db.db().collection<Chat>('conversations'),env.APP_SECRET!)
   env.TMS_API_KEY ||= await service.tenant()
   if(env.RENDER){
     const names=['TMS_API_KEY','MONGODB_URI','APP_SECRET','LLM_API_KEY','ENABLE_EVAL_HOOKS','OPS_TOKEN','WEBHOOK_TOKEN','RENDER_API_KEY']
     writeFileSync('.env',names.map(k=>k+'='+JSON.stringify(env[k]||'')).join('\n'),{mode:0o600})
   }
+  phase="Mongo indexes and recovery"
   await service.init()
   if(env.LLM_API_KEY&&!env.GEMINI_MODEL)verifyFlash().catch(()=>console.warn('Flash discovery failed. Using fallback.'))
   appFor(service,env).listen(Number(env.PORT||3000),'0.0.0.0')
@@ -38,4 +42,9 @@ async function boot(){
     await pause(180000)
   }
 }
-boot().catch(()=>{console.error('Startup failed. Check configuration and database access.');process.exit(1)})
+boot().catch(error=>{
+  const reason=String(error?.message)
+  const kind=['authentication failed','ECONNREFUSED','ETIMEDOUT','ENOTFOUND','TLS','allowlist','timed out','bad auth','TMS 503'].find(v=>reason.toLowerCase().includes(v.toLowerCase()))
+  console.error('Startup failed',phase,error?.constructor?.name,kind||'unspecified')
+  process.exit(1)
+})
