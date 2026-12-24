@@ -1,0 +1,27 @@
+name: Build and verify
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mongo:
+        image: mongo:7
+        ports: ['27017:27017']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - run: npm test
+      - name: Replay fixtures with local rules
+        if: hashFiles('scripts/eval.ts') != ''
+        run: |
+          mkdir -p private
+          curl -fsSL --retry 3 https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797841775583-dellivery_pack_v1.1.zip -o private/pack.zip
+          unzip -p private/pack.zip sample_conversations.jsonl > private/sample_conversations.jsonl
+          npm run eval

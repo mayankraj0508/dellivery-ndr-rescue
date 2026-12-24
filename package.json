@@ -1,0 +1,33 @@
+{
+  "name": "dellivery-ndr-rescue",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.14"
+  },
+  "scripts": {
+    "build": "tsc --noEmit && esbuild web/index.tsx --bundle --minify --outdir=dist",
+    "start": "tsx src/main.ts",
+    "test": "tsx --test tests/*.test.ts",
+    "eval": "tsx scripts/eval.ts",
+    "live": "tsx scripts/live.ts",
+    "deploy": "tsx scripts/deploy.ts"
+  },
+  "dependencies": {
+    "express": "5.1.0",
+    "mongodb": "6.20.0",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "zod": "3.25.76",
+    "tsx": "4.20.6",
+    "dotenv": "17.2.3"
+  },
+  "devDependencies": {
+    "@types/express": "5.0.3",
+    "@types/node": "22.18.6",
+    "@types/react": "19.1.16",
+    "@types/react-dom": "19.1.9",
+    "typescript": "5.9.3",
+    "esbuild": "0.25.10"
+  }
+}
