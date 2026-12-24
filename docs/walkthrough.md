@@ -9,6 +9,12 @@
 5. **No response** follows one reminder at 30 minutes and another 30 minutes of silence. A late customer reply resumes the flow. Click **Take over** or send a staff message to keep it paused. Check for **Desk took over**. STOP mutes the conversation permanently, including during desk handling. Closed chats have a STOP button.
 6. Compare **Web chats created** with accepted address changes and reattempts under **Rescue actions**. **Payment pending** counts accepted link requests separately. The pilot does not verify payment or delivery.
 
+## Check a polite closure
+
+1. In an automated sandbox chat, request a delivery time and leave the proposal unconfirmed. Send an insult. The agent ends the chat politely and discards that proposal.
+2. Send **yes**. The chat stays closed and no booking is made. Use **New delivery request** to send **kal shaam** when tomorrow is eligible. Check the new date and slot. Confirm only if the proposal is correct.
+3. In a separate chat, send an insult and then **STOP**. The new-request field disappears. Sending a delivery request through the evaluation hook must also return an empty messages array.
+
 ## Talking to Ritu after a wrong reschedule
 
 **Ritu** — The customer said Friday evening. Why is a courier going on Friday morning?

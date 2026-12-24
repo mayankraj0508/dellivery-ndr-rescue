@@ -1,6 +1,14 @@
 # Evaluation report
 
-## December 24 field regression
+## Current closure policy
+
+The rules replay returned **300/300** on the unchanged original pack, up from 281/300 with the one-warning policy. All 210 development cases and 90 held-out cases passed, including all 20 polite closures. Reproduce with `npm run eval -- --download`.
+
+The separate 48-turn rules check passed 48/48 with the same text inputs. Its four mild-insult expectations now require `close_politely` instead of a warning. This rerun used rules only. The Gemini results below belong to the earlier version.
+
+The pack ends at the closure. Additional tests exercise a new request after closure, a stale yes, unrelated replies, a new proposal requiring fresh confirmation and permanent STOP. Run `npm test`, `npm run test:browser` and, with LIVE_URL set to the trusted sandbox, `node --import tsx scripts/safety.ts`. The safety script creates disposable NDRs and checks shipment state before and after confirmation.
+
+## Earlier December 24 field regression
 
 | Test | Before | Revised |
 |---|---:|---:|
@@ -10,7 +18,7 @@
 | Outcomes changed by enabling Gemini | 0/48 | 0/48 |
 | Turns receiving usable model output | 9 | 2 |
 
-The original replay ran against 6ad2fa1 and the revised rules against 721593d. The 19 discrepancies were all single-turn abuse cases whose original label required immediate closure. The revised policy gives a warning for a first mild insult. The original labels and denominator are unchanged. The current replay counts 97 booking and 55 address proposals with confirmation, excluding 31 prepaid requests.
+The original replay ran against 6ad2fa1 and the revised rules against 721593d. The 19 discrepancies were all single-turn abuse cases whose original label required immediate closure. That revision gave a warning for a first mild insult. The original labels and denominator are unchanged. The current replay counts 97 booking and 55 address proposals with confirmation, excluding 31 prepaid requests.
 
 Run `node --import tsx scripts/fresh.ts` and optionally add `--model` with deployment credentials available in the environment. The 12 groups in scripts/fresh.ts cover four languages each. None of the 48 lowercased messages exactly matched any customer turn in the downloaded pack. They are development regressions, since we used their failures to revise the code. The score checks single-turn routing, with date, slot and state checks for scheduling. It does not measure linguistic quality, completed writes or delivery.
 

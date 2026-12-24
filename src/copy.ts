@@ -7,7 +7,6 @@ const copy={
   COD_NOT_READY:['Cash wasn’t ready. Would you like to pay online or choose another delivery time?', 'Cash ready nahi tha. Online pay karenge ya doosra time chahiye?', 'नकद तैयार नहीं था। ऑनलाइन भुगतान करेंगे या दूसरा समय चुनेंगे?', 'பணம் தயாராக இல்லை. ஆன்லைனில் செலுத்தவா அல்லது வேறு நேரம் வேண்டுமா?'],
   FUTURE_DELIVERY_REQUESTED:['You requested a later delivery. Which day and slot suit you?', 'Aapne baad mein delivery maangi. Kaunsa din aur time theek hai?', 'आपने बाद में डिलीवरी मांगी थी। कौन सा दिन और समय ठीक रहेगा?', 'பிறகு வரச் சொன்னீர்கள். எந்த நாள், எந்த நேரம் வசதி?'],
   onlySlot:['Morning, afternoon or evening?','Subah, dopahar ya shaam?','सुबह, दोपहर या शाम?','காலை, மதியம் அல்லது மாலை?'],
-  calm:['I’m here to help with your delivery. Let’s keep it respectful.','Delivery mein madad karenge. Kripya izzat se baat karein.','मैं डिलीवरी में मदद करूँगा। कृपया शांति से बात करें।','டெலிவரிக்கு உதவுகிறேன். தயவுசெய்து மரியாதையுடன் பேசுங்கள்.'],
   defer:['We can try delivery on one of these days.','In dinon mein delivery phir kar sakte hain.','इन दिनों में दोबारा डिलीवरी कर सकते हैं।','இந்த நாட்களில் மீண்டும் வரலாம்.'],
   booked:['Delivery was already booked. Our team will review your change.','Delivery book ho chuki hai. Team aapka badlav check karegi.','डिलीवरी तय हो चुकी है। हमारी टीम बदलाव की जाँच करेगी।','டெலிவரி பதிவு செய்யப்பட்டது. மாற்றம் குறித்து எங்கள் குழு சரிபார்க்கும்.'],
   format:['Please send a six-digit PIN.','Chhah digit ka PIN bhejein.','छह अंकों का पिन भेजें।','ஆறு இலக்க அஞ்சல் குறியீட்டை அனுப்பவும்.'],

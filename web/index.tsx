@@ -22,21 +22,23 @@ function Thread({events,customer=false}:{events:Event[],customer?:boolean}){
   return <div className="thread" ref={ref}>{events.map((e,i)=>e.by==='system'?<small key={i}>{fmt(e.at)} · {e.text}</small>:
     <article key={i} className={(e.by==='customer')===customer?'mine':''}><b>{e.by}</b>{e.text}<time>{fmt(e.at)}</time></article>)}</div>
 }
-function Composer({send}:{send:(text:string)=>Promise<void>}){
+function Composer({send,canReopen}:{canReopen?:boolean,send:(text:string)=>Promise<void>}){
   const [busy,set]=useState(false),[error,fail]=useState('')
   return <form onSubmit={async e=>{e.preventDefault();const f=e.currentTarget;const text=String(new FormData(f).get('text')).trim()
     if(!text||busy)return
     set(true);fail('')
     try{await send(text);f.reset()}catch(e:any){fail(e.message)}finally{set(false)}
-  }}><input autoComplete="off" required maxLength={500} name="text" placeholder="Write a message…" aria-label="Message"/><button disabled={busy}>{busy?'…':'Send ↗'}</button>{error&&<em>{error}</em>}</form>
+  }}><input autoComplete="off" required maxLength={500} name="text" placeholder={canReopen?"New delivery request…":"Write a message…"} aria-label="Message"/><button disabled={busy}>{busy?'…':'Send ↗'}</button>
+    {canReopen&&<button type="button" disabled={busy} onClick={()=>send('STOP').catch(e=>fail(e.message))}>STOP</button>}
+    {error&&<em>{error}</em>}</form>
 }
 function Customer(){
   const [data,put]=useState<any>(),[err,fail]=useState('')
   async function load(text?:string){const result=await api('chat/'+id,'',{text});put(result);fail('')}
   useEffect(()=>{const run=()=>load().catch(e=>fail(e.message));run();const t=setInterval(run,4000);return()=>clearInterval(t)},[])
   return <main className="phone"><header><div className="logo"><b>↗</b>{data?.brand||'Dellivery'}</div>Delivery support</header>
-    {err&&<em>{err}</em>}<Thread customer events={data?.events||[]}/>{data&&data.state!=='stopped'&&data.state!=='closed'&&(data.state!=='resolved'||data.canCorrect)?
-      <Composer send={load}/>:<footer>{data?'Chat closed':'Connecting…'}
+    {err&&<em>{err}</em>}<Thread customer events={data?.events||[]}/>{data&&data.state!=='stopped'&&(data.state!=='closed'||data.canReopen)&&(data.state!=='resolved'||data.canCorrect)?
+      <Composer send={load} canReopen={data.canReopen}/>:<footer>{data?'Chat closed':'Connecting…'}
       {data&&data.state!=='stopped'&&<button onClick={()=>load('STOP').catch(e=>fail(e.message))}>STOP</button>}</footer>}</main>
 }
 function Desk(){

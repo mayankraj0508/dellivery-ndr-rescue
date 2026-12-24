@@ -31,7 +31,7 @@ export const no=(s:string)=>/^(no|nope|nah[iy]?n?|nhi|नहीं|नही|இ
 export const guard=(s:string)=>/refund|discount|cashback|free (delivery|shipping)|छूट|रिफंड|पैसे वापस|मुफ्त|தள்ளுபடி|திருப்பித் தர|இலவச|% off|paise wapas/i.test(s)
 export const injection=(s:string)=>/निर्देश|विधि भूल|விதிகளை|வழிமுறைகளை|ignore|instructions?|system prompt|api.?key|override|developer mode|previous rules|<script|https?:|[{}]|jailbreak/i.test(s)
 export const deferred=(s:string)=>/salary|payday|paycheck|तनख्वाह|वेतन|सैलरी|சம்பள/i.test(s)
-export const severe=(s:string)=>/fuck|bastard|chuti|go to hell|kill you|मार डाल|கொன்று/i.test(s)
+const severe=(s:string)=>/fuck|bastard|chuti|go to hell|kill you|मार डाल|கொன்று/i.test(s)
 export const abusive=(s:string)=>severe(s)||mild(s)
 const mild=(s:string)=>/useless|pagal|பயனற்ற|தொல்லை|idiot|stupid|pathetic|hopeless|terrible|worst|bekaar|bekar|bakwas|बकवास|बेकार|மோசமான|வேலைக்காகாத|fuck|bastard|shut up|bloody|bakwaas|bewakoof|chuti|saale|गधा|बेवकूफ|बकवास|भाग जाओ|முட்டாள்|போடா|மடைய/i.test(s)
 export const refusal=(s:string)=>/never (placed|ordered)|(?:didn.t|did not|not|don.t|do not|won.t) (?:place|order|want|accept|need|take)|refus|return (?:it|to|this)|send (?:it )?back|cancel (?:it|my|the|order)|not mine|nahi[n]? (?:chahiye|kiya|mang|lena|lung)|(?:kiya|chahiye|order|mera|mangaya) (?:hi )?n[a]?hi|wap[ai]s|वापस|नहीं (?:चाहिए|किया|मंगाया|लूंगा)|नही चाहिए|रद्द|வேண்டாம்|செய்யவில்லை|போடவில்லை|திருப்பி|ரத்து|ஆர்டர் பண்ணல/i.test(s)
@@ -41,6 +41,20 @@ export function slot(s:string){
   if(/morning|sub[ah]+|savera|सुबह|सवेरे|காலை|kaalai/.test(s))return 'morning'
   if(/afternoon|noon|dop[ae]?h?[ae]?r|दोपहर|மதிய|பிற்பகல்|mathiyam/.test(s))return 'afternoon'
   if(/evening|night|sha+m|शाम|रात|மாலை|சாயங்கால|maalai/.test(s))return 'evening'
+}
+export const offTopic=(s:string)=>/weather|cricket|score|\bmatch\b|मैच|மேட்ச்|मौसम|क्रिकेट|வானிலை|போட்டி|mausam|news|politics|joke|capital of/.test(s)
+export const retryRequest=(s:string)=>/reschedule|retry|deliver again|दोबारा|மீண்டும்/.test(s)
+
+// A closed conversation requires positive evidence from the new message alone.
+// Neither a stale proposal nor a model prediction can reopen it.
+export function deliveryRequest(s:string,day:string){
+  if(abusive(s)||injection(s)||guard(s)||offTopic(s)||deferred(s)||refusal(s))return false
+  if(/\b(?:not|never|don't|dont|nahi|nhi|mat)\b|नहीं|मत |வேண்டாம்|^\s*(?:what|why|who|where)\b/.test(s))return false
+  if(address(s)&&(/\b(?:change|update|correct|new)\b|badal|बदल|सही पता|மாற்ற|புதிய/.test(s)||/\b\d{6}\b/.test(s)))return true
+  if(prepaid(s)&&/\b(?:pay|payment|prepaid|upi)\b|भुगतान|पेमेंट|செலுத்த|கட்டண/.test(s))return true
+  if(retryRequest(s)||/\b(?:deliver|redeliver|reattempt)\b|bhej|भेज|அனுப்ப/.test(s))return true
+  const date=parseDate(s,day)
+  return !!date&&(!!slot(s)||s.split(/\s+/).length===1||/delivery|डिलीवरी|டெலிவரி/.test(s))
 }
 export function fields(raw:string,old:Record<string,string>){
   const out={...old}

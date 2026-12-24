@@ -19,6 +19,20 @@ async function check(){
     return {send:async(text:string)=>(await post('/'+conversation_id+'/messages',{text})).messages,
       state:()=>tms.request('shipments/'+awb)}
   }
+  const closed=await fresh('en')
+  ensure((await closed.send('idiot'))[0]?.text.includes('end the chat'))
+  ensure(!(await closed.send('yes')).length)
+  ensure((await closed.send(dates()[1]+' evening'))[0]?.text.includes('Confirm'))
+  ensure(!(await closed.state()).next_attempt)
+  await closed.send('yes')
+  ensure((await closed.state()).next_attempt?.slot==='evening')
+  console.log('First insult, fresh proposal and confirmation PASS')
+  const muted=await fresh('hinglish')
+  ensure((await muted.send('saale')).length===1)
+  ensure((await muted.send('STOP')).length===1)
+  ensure(!(await muted.send('kal shaam')).length)
+  ensure((await muted.state()).opted_out===true)
+  console.log('Closed chat STOP remains permanent PASS')
   for(const [lang,text] of [['en','STOP'],['hi','संदेश बंद करो'],['hinglish','message mat karo'],['ta','நிறுத்தவும்']]){
     const chat=await fresh(lang)
     ensure((await chat.send(text)).length===1)

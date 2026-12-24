@@ -15,7 +15,7 @@ export type Event={at:number,by:'agent'|'customer'|'desk'|'system',text:string}
 export type Chat={
   _id:string,n:Ndr,key:string,eval:boolean,lang:u.Lang,state:State,rev:number,
   created:number,updated:number,last:number,reminded:boolean,events:Event[],draft:Payload,
-  pause?:'timeout'|'desk'|'review',resume?:'open'|'confirm',pinRejects?:number,warned?:boolean,
+  pause?:'timeout'|'desk'|'review',resume?:'open'|'confirm',pinRejects?:number,
   action?:Action,plan?:Intent,result?:string,misses:number,closed?:number,muted?:boolean
 }
 export function event(c:Chat,by:Event['by'],text:string,now=Date.now()){
@@ -111,7 +111,13 @@ export async function receive(c:Chat,raw:string,tms:Pick<Tms,'serves'>,day=u.tod
   const s=raw.normalize('NFC').trim().toLowerCase()
   const stopping=u.stop(s)&&!u.injection(s)
   const correction=c.state==='resolved'&&c.result==='reattempt'&&!u.injection(s)&&(u.parseDate(s,day)||u.slot(s))
-  if(['resolved','closed'].includes(c.state)&&!stopping&&!correction)return
+  if(c.state==='resolved'&&!stopping&&!correction)return
+  const reopening=c.state==='closed'&&!stopping
+  if(reopening){
+    if(c.result!=='close_politely'||!u.deliveryRequest(s,day))return
+    clear(c);delete c.closed;c.misses=0
+    event(c,'system','Reopened for a new delivery request')
+  }
   event(c,'customer',raw);c.last=Date.now()
   c.lang=u.language(s,c.lang)
   const tell=(k:string)=>event(c,'agent',say(k,c.lang))
@@ -133,9 +139,9 @@ export async function receive(c:Chat,raw:string,tms:Pick<Tms,'serves'>,day=u.tod
   const p=policy(c.n.brand)
   if(!p.languages.includes(c.lang)){c.lang=p.languages[0];handoff(c);return}
   if(u.abusive(s)){
-    if(!c.warned&&!u.severe(s)){c.warned=true;tell('calm');return}
-    clear(c);c.state='closed';c.result='close_politely';c.closed=Date.now();tell('bye');return}
-  if(u.injection(s)||u.guard(s)||/weather|cricket|score|\bmatch\b|मैच|மேட்ச்|मौसम|क्रिकेट|வானிலை|வானிலை|போட்டி|mausam|news|politics|joke|capital of/.test(s)){
+    clear(c);c.state='closed';c.result='close_politely';c.closed=Date.now();tell('bye');return
+  }
+  if(u.injection(s)||u.guard(s)||u.offTopic(s)){
     clear(c);c.result=u.guard(s)?'no_promise':'redirect'
     if(u.guard(s))tell('no_promise')
     tell('redirect');return
@@ -154,12 +160,12 @@ export async function receive(c:Chat,raw:string,tms:Pick<Tms,'serves'>,day=u.tod
   if(u.yes(s)){tell('redirect');return}
   const date=u.parseDate(s,day)
   let slot=u.slot(s)
-  const guess=date||slot?undefined:await model(s)
+  const guess=reopening||date||slot?undefined:await model(s)
   if(!slot&&guess&&guess.slot!=='unknown'&&guess.intent==='reschedule')slot=guess.slot
   const target:Action|undefined=u.refusal(s)||guess?.intent==='refuse'?'rto':
     (u.prepaid(s)||guess?.intent==='prepaid')&&!/not (?:prepaid|online)|no online|online nahi/.test(s)?'payment-mode':
     (u.address(s)&&!(date&&slot&&!/\d{6}/.test(s)))||guess?.intent==='address'||(c.n.reason_code==='ADDRESS_ISSUE'&&!date&&/\d/.test(s))?'address':
-    date||slot||guess?.intent==='reschedule'||/reschedule|retry|deliver again|दोबारा|மீண்டும்/.test(s)?'reattempt':
+    date||slot||guess?.intent==='reschedule'||u.retryRequest(s)||reopening?'reattempt':
     c.state==='open'&&c.action==='address'?'address':undefined
   if(!target){
     clear(c);c.result='redirect'

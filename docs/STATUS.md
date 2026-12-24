@@ -2,7 +2,7 @@
 
 ## December 24 field fixes
 
-The [live sandbox](https://dellivery-ndr-rescue-5wrv.onrender.com) uses Render on main. Application revision 721593d removes the temporary diagnostic startup calls. No additional secret variables are needed. The service retrieves the desk tenant key from an encrypted Atlas document when TMS_API_KEY is absent. The server no longer copies environment secrets to a file.
+The [live sandbox](https://dellivery-ndr-rescue-5wrv.onrender.com) uses Render on main. Application revision 721593d removed the temporary diagnostic startup calls. No additional secret variables are needed. The service retrieves the desk tenant key from an encrypted Atlas document when TMS_API_KEY is absent. The server no longer copies environment secrets to a file.
 
 - No-response assignments resume the saved flow. Older records use assignment and staff events. Explicit desk ownership and other handoffs keep automation paused. STOP remains available after closure.
 - Two rejected PINs cause a polite handoff. A failed lookup or unexpected response schema goes straight to review. The deployment tenant returned the following fields from GET /v1/pincodes/{pin}. A separate call through Tms.serves matched each result.
@@ -16,9 +16,15 @@ The [live sandbox](https://dellivery-ndr-rescue-5wrv.onrender.com) uses Render o
 | 400012 | true | true | true |
 
 - Valid date-only replies retain the date and ask for a slot. The confirmation guard checks today through day three in IST, excluding Sundays. After a successful booking, requests for a different slot go to the desk.
-- The first mild insult receives a warning. Severe or repeated abuse closes politely. See the [evaluation report](eval-report.md) for the effect on the pack.
+- The first abusive message closes the automated conversation politely and clears the pending proposal. A clear new scheduling, address or payment request can reopen an abuse closure, including an older stored one. A bare yes, another insult or unrelated text cannot reopen it. STOP stays permanent. Desk-owned conversations remain paused. See the [evaluation report](eval-report.md) for the restored 300/300 pack result.
 - Rescue actions count resolved reattempts and address changes divided by all non-evaluation chats. The desk reports link requests as payment pending and labels web openings explicitly.
 - The original main workflow [already passed](https://github.com/mayankraj0508/dellivery-ndr-rescue/actions/runs/51542118401). No failing build was reproducible. Local checks on the application update included 63 passing tests, a TypeScript and web build, Chromium login, timeout label, late mobile proposal, takeover and staff reply, plus the sandbox crash recovery test.
+
+### Abuse closure and reopening
+
+The customer view keeps a new-request field and STOP button after a polite closure. The server checks the stored closure reason and the new text before reopening. It requires fresh confirmation for a new delivery action. The evaluation request and response formats are unchanged.
+
+Pre-deployment verification passed the build, 66 automated tests, the mobile Chromium closure and reopening flow, and all 20 hosted matrix cases on the outgoing deployment. The candidate also passed the safety checks through local HTTP hooks connected to a disposable live TMS sandbox.
 
 ### Hosted checks
 

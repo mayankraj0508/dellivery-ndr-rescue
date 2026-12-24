@@ -77,7 +77,8 @@ export function appFor(s:Service,env:NodeJS.ProcessEnv){
     if(!c)return void res.sendStatus(404)
     if(req.body.text)await s.turn(_id,text.parse(req.body.text))
     const latest=await s.db.findOne({_id})
-    res.json({brand:c.n.brand,events:latest!.events.filter(e=>e.by!=='system'),state:latest!.muted?'stopped':latest!.state,canCorrect:latest!.result==='reattempt'})
+    res.json({brand:c.n.brand,events:latest!.events.filter(e=>e.by!=='system'),state:latest!.muted?'stopped':latest!.state,canCorrect:latest!.result==='reattempt',
+      canReopen:latest!.state==='closed'&&latest!.result==='close_politely'&&!latest!.muted})
   })
   app.use(express.static('dist'))
   app.get(['/', '/chat/:id'],(_,res)=>res.sendFile(process.cwd()+'/web/index.html'))
