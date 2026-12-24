@@ -17,24 +17,10 @@ async function boot(){
   }
   phase="Atlas connection"
   if(env.LLM_API_KEY&&!env.GEMINI_MODEL)await verifyFlash().catch(()=>console.warn('Flash discovery failed. Using fallback.'))
-  let db:MongoClient
-  try{
-    db=await new MongoClient(env.MONGODB_URI!,{serverSelectionTimeoutMS:10000}).connect()
-    console.log('Atlas connected')
-  }catch(e:any){
-    if(!env.RENDER||env.ENABLE_EVAL_HOOKS!=='true')throw e
-    console.warn('Atlas unavailable',e.constructor.name,e.cause?.code||'unknown')
-    try{
-      const ip=await (await fetch('https://api.ipify.org',{signal:AbortSignal.timeout(4000)})).text()
-      if(/^\d{1,3}(\.\d{1,3}){3}$/.test(ip))console.log('Render outbound IP',ip)
-    }catch{}
-    phase='temporary MongoDB'
-    const {MongoMemoryServer}=await import('mongodb-memory-server')
-    const local=await MongoMemoryServer.create({instance:{ip:'127.0.0.1',args:['--wiredTigerCacheSizeGB','0.25']}})
-    db=await new MongoClient(local.getUri('sandbox')).connect()
-    env.EPHEMERAL='true'
-    console.warn('Temporary sandbox MongoDB active. Data will expire at restart.')
-  }
+  // A missing store must never look like an empty desk or clear opt-outs.
+  const db=await new MongoClient(env.MONGODB_URI!).connect()
+  await db.db().command({ping:1})
+  console.log('Configured MongoDB connected')
   phase="TMS tenant"
   const service=new Service(db.db().collection<Chat>('conversations'),env.APP_SECRET!)
   env.TMS_API_KEY ||= await service.tenant()

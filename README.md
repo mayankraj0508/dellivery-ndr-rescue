@@ -4,7 +4,7 @@
 
 A single TypeScript service for a failed-delivery pilot. The customer chooses a new slot, corrects an address, requests online payment or confirms a return. The desk can inspect the attempt and take over. Only deterministic code writes to the TMS.
 
-**Sandbox only.** When health reports `temporary`, an embedded MongoDB instance is active because Atlas was unreachable. Chats and pending writes disappear at restart. Do not use real customers. See the Atlas recovery steps below.
+**Sandbox only.** The hosted service uses Atlas. Startup requires a working database connection. The health check reads the configured database. Do not use real customers. See the Atlas recovery steps below.
 
 ## Try the desk
 
@@ -84,6 +84,6 @@ For Atlas, copy the current service's **Connect → Outbound** ranges from Rende
 
 ## Tools and limits
 
-Node.js built-ins, TypeScript, Express, MongoDB Node driver, mongodb-memory-server, Zod, React, React DOM, dotenv, fflate, tsx, esbuild, TypeScript declaration packages, Playwright Core, Chrome, npm, Node test runner, Python standard library, curl, unzip, GitHub Actions, GitHub connector, Render API and connector, MongoDB Atlas connector, Google Gemini REST, Dellivery sandbox and Codex. Other Flash candidates were probed during discovery. No other participant repository was used.
+Node.js built-ins, TypeScript, Express, MongoDB Node driver, mongodb-memory-server (earlier sandbox fallback, since removed), Zod, React, React DOM, dotenv, fflate, tsx, esbuild, TypeScript declaration packages, Playwright Core, Chrome, npm, Node test runner, Python standard library, curl, unzip, GitHub Actions, GitHub connector, Render API and connector, MongoDB Atlas connector, Google Gemini REST, Dellivery sandbox and Codex. Other Flash candidates were probed during discovery. No other participant repository was used.
 
-The desk token is shared. Customer links are bearer capabilities. This is a web simulator with no WhatsApp delivery provider, SMS, payment processor or voice calls. One service process owns rate budgets and serialization. Free hosting can sleep and delay polling. Atlas durability, production identity, PII retention controls, abuse throttling, and actual delivery conversion require additional work. See [discovery](docs/discovery.md), [decisions](docs/decisions.md) and [operator walkthrough](docs/walkthrough.md).
+The desk token is shared. Customer links are bearer capabilities. This is a web simulator with no WhatsApp delivery provider, SMS, payment processor or voice calls. One service process owns rate budgets and serialization. Free hosting can sleep and delay polling. Backup and restore drills, production identity, PII retention controls, abuse throttling, and actual delivery conversion require additional work. See [discovery](docs/discovery.md), [decisions](docs/decisions.md) and [operator walkthrough](docs/walkthrough.md).

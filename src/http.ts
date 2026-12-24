@@ -20,7 +20,7 @@ export function appFor(s:Service,env:NodeJS.ProcessEnv){
     next()
   })
   app.use(express.json({limit:'12kb'}))
-  app.get('/healthz',async(_,res)=>{await s.db.findOne({},{projection:{_id:1}});res.json({ok:true,storage:env.EPHEMERAL?'temporary':'configured'})})
+  app.get('/healthz',async(_,res)=>{await s.db.findOne({},{projection:{_id:1}});res.json({ok:true,storage:'configured'})})
   if(env.ENABLE_EVAL_HOOKS==='true'){
     app.post('/api/eval/conversations',async(req,res)=>{
       const data=z.object({awb,tms_api_key:z.string().regex(/^[\x21-\x7e]{5,300}$/)}).parse(req.body)
@@ -52,7 +52,7 @@ export function appFor(s:Service,env:NodeJS.ProcessEnv){
     const search=q?new RegExp(q.replace(/[.*+?^$()|[\]\\{}]/g,'\\$&'),'i'):undefined
     const rows=await s.db.find({eval:false,...(state?{state}:{}),...(search?{$or:[{'n.awb':search},{'n.brand':search},{'n.reason_code':search}]}:{})},
       {projection:{key:0,events:0,draft:0,plan:0}}).sort({updated:-1,_id:1}).skip(page*40).limit(41).toArray()
-    res.json({temporary:!!env.EPHEMERAL,rows:rows.slice(0,40),more:rows.length>40,metrics:await s.metrics()})
+    res.json({rows:rows.slice(0,40),more:rows.length>40,metrics:await s.metrics()})
   })
   app.get('/api/ops/:id',async(req,res)=>{
     const c=await s.db.findOne({_id:ident.parse(req.params.id),eval:false},{projection:{key:0}})

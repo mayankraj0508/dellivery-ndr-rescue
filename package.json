@@ -22,7 +22,6 @@
     "zod": "^4.6.7",
     "tsx": "^4.20.6",
     "dotenv": "^17.2.3",
-    "mongodb-memory-server": "^11.0.0",
     "fflate": "^0.8.2"
   },
   "devDependencies": {
@@ -33,14 +32,5 @@
     "typescript": "5.9.3",
     "esbuild": "0.25.10",
     "playwright-core": "^1.55.0"
-  },
-  "config": {
-    "mongodbMemoryServer": {
-      "version": "7.0.24",
-      "preferGlobalPath": false
-    }
-  },
-  "overrides": {
-    "mongodb": "$mongodb"
   }
 }

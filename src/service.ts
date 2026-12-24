@@ -109,7 +109,26 @@ export class Service{
     }
   }
   async sync(key:string){
-    for await(const n of this.client(key).pages())await this.ingest(n,key)
+    // One bulk upsert per 50 events keeps a remote database round trip
+    // off the critical path for each shipment. Existing chats never change.
+    const tenant=this.id(key)
+    let batch:Chat[]=[]
+    const flush=async()=>{
+      if(!batch.length)return
+      const rows=batch
+      batch=[]
+      await this.db.bulkWrite(rows.map(chat=>({
+        updateOne:{filter:{_id:chat._id},update:{$setOnInsert:chat},upsert:true}
+      })),{ordered:false})
+    }
+    try{
+      for await(const n of this.client(key).pages()){
+        batch.push(start(n,tenant,this.seal(key),false))
+        if(batch.length===50)await flush()
+      }
+    }finally{
+      await flush()
+    }
   }
   async metrics(){
     const rows=await this.db.find({eval:false},{projection:{state:1,created:1,closed:1,result:1,'n.attempted_at':1}}).toArray()

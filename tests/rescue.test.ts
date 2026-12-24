@@ -162,3 +162,25 @@ test('Tamil payment inflections and abusive language are routed locally', async 
   assert.equal(c.state,'closed')
   assert(!c.plan)
 })
+
+test('polling persists a partial final batch, deduplicates and preserves human control',async t=>{
+  const client=await new MongoClient('mongodb://127.0.0.1:27017',{serverSelectionTimeoutMS:4000}).connect()
+  const db=client.db('test_'+randomUUID())
+  t.after(async()=>{await db.dropDatabase();await client.close()})
+  const chats=db.collection<Chat>('chats')
+  const key=randomUUID()
+  const secret=randomUUID()
+  const events=Array.from({length:51},(_,i)=>({...n,awb:'test'+i,ndr_id:'ref'+i}))
+  const s=new Service(chats,secret,k=>new Tms(k,async url=>{
+    const first=new URL(String(url)).searchParams.get('page')==='1'
+    return Response.json({data:first?events.slice(0,50):events.slice(50),next_page:first?2:null})
+  }))
+  await s.sync(key)
+  const last=await chats.findOne({'n.awb':'test50'})
+  assert(last)
+  await s.takeover(last._id)
+  await s.sync(key)
+  assert.equal(await chats.countDocuments(),51)
+  assert.equal((await chats.findOne({_id:last._id}))?.state,'human')
+  assert.equal(await new Service(chats,secret).tenant(),key)
+})
