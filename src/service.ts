@@ -21,6 +21,13 @@ export class Service{
     return Buffer.concat([aes.update(b.subarray(12,-16)),aes.final()]).toString()
   }
   id(key:string){return createHmac('sha256',this.master).update(key).digest('hex')}
+  async tenant(){
+    const c=await this.db.findOne({eval:false},{projection:{key:1}})
+    if(c)return this.open(c.key)
+    const result=await new Tms('').request('sandbox/tenants',{})
+    if(!result.api_key)throw Error('tenant provisioning failed')
+    return result.api_key as string
+  }
   async init(){
     await this.db.createIndex({eval:1,updated:-1})
     await this.db.createIndex({state:1,last:1})
