@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+private/
+*.log
+*.zip
+coverage/
+.DS_Store
