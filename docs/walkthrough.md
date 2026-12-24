@@ -1,0 +1,36 @@
+# Walkthrough for an operator and engineer
+
+## Talking to Ritu after a wrong reschedule
+
+**Ritu** — The customer said Friday evening. Why is a courier going on Friday morning?
+
+**Engineer** — I’ll take over this chat now and check the courier's current run before anyone rebooks it. I’ll compare the original message, the date and slot we showed, the reply we treated as confirmation and the TMS timeline. A successful API response alone tells us nothing about what the customer meant.
+
+**Ritu** — Will another booking make this worse?
+
+**Engineer** — It could. Please hold the disputed stop with dispatch. If Friday morning is already booked, the desk needs to correct that booking through the TMS owner. Our retry key prevents duplicates of the same request. It cannot cancel a different time. I’ll acknowledge the problem to the customer, verify the exact date and evening slot, then report back when dispatch confirms the change.
+
+**Ritu** — How will we prevent it happening again?
+
+**Engineer** — I’ll check for a missed correction or ambiguous confirmation, isolate similar cases, add a regression test and put that path on manual review until it passes. Tomorrow I’ll bring the number affected, who contacted them, and evidence from dispatch.
+
+## Friday demo
+
+1. Open the service. Use the OPS_TOKEN value from the private Render environment. Wait for the first poll. Filter by brand or reason and open a shipment.
+2. Open its chat in another tab. Try a valid date and morning slot. Change it to evening. Verify the revised summary, then confirm. Compare the desk event list to the TMS record.
+3. On another chat, take over before confirming. Send a desk reply. Confirm that the customer sees only the desk message. Try STOP on a fresh chat and inspect the opt-out event.
+4. Show the metrics. A rescue action means an accepted change, not proof the parcel arrived. Show the held-out errors before discussing wider rollout.
+
+## How to read the code
+
+- Start at src/main.ts. It connects storage, recovers interrupted writes, starts Express, registers the webhook and polls as insurance.
+- src/http.ts separates public evaluation, capability-based customer links and the staff token. A conversation ID links messages to a shipment.
+- src/service.ts saves Mongo documents. Each revision acts like a ticket number. If the desk changes the ticket while a reply is being prepared, the old revision cannot replace it.
+- src/understand.ts reads dates, slots and fields. Look at the vocabulary filter before the Gemini request. src/copy.ts holds approved replies.
+- src/agent.ts decides what question to ask next. Compare a bare yes on a new chat with a yes following a summary. Only a pending decision can become a write, except a direct STOP.
+- src/tms.ts checks the timeline if a write response disappears. A matching event and state finish it without another POST.
+- web/index.tsx contains the desk and customer views. scripts/eval.ts scores offline conversations. scripts/live.ts checks the two HTTP endpoints against a separate tenant.
+
+## Scope and week one
+
+Prioritize one safe instruction per shipment, understandable corrections and a usable desk over voice, fancy analytics or a payment UI. On day one validate credentials, disable test hooks outside the sandbox, test opt-out and exercise an outage drill. On days two and three shadow the desk and audit language and PIN errors. Then sample a small randomized treatment and control cohort per brand, reason and attempt. Keep phone follow-up for both groups. Each day measure 30-minute coverage, reply rate, confirmed actions, unresolved age, manual workload, model spend and duplicate timeline events. Report week-one directional estimates with cohort sizes. Wait for terminal scans before claiming RTO savings.

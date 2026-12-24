@@ -1,4 +1,5 @@
 import 'dotenv/config'
+import {spawn} from 'node:child_process'
 import {writeFileSync} from 'node:fs'
 import {verifyFlash} from './model.ts'
 import {MongoClient} from 'mongodb'
@@ -45,6 +46,13 @@ async function boot(){
   await service.init()
 
   appFor(service,env).listen(Number(env.PORT||3000),'0.0.0.0')
+  if(env.RUN_MODEL_REPLAY==='true'&&env.GEMINI_MODEL){
+    const task=spawn(process.execPath,['--import','tsx','scripts/eval.ts','--model','--download'],{
+      env:{PATH:env.PATH,LLM_API_KEY:env.LLM_API_KEY,GEMINI_MODEL:env.GEMINI_MODEL,DOTENV_CONFIG_PATH:'/dev/null'},
+      stdio:['ignore','inherit','ignore'],timeout:240000
+    })
+    task.on('exit',code=>console.log('Model replay exit',code))
+  }
   const key=env.TMS_API_KEY!
   if(env.RENDER_EXTERNAL_URL){
     const url=env.RENDER_EXTERNAL_URL+'/api/events/'+env.WEBHOOK_TOKEN
