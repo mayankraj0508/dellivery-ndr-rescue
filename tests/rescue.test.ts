@@ -111,3 +111,26 @@ test('Mongo persistence, HTTP hooks, duplicate ingestion, concurrency, recovery 
   assert.deepEqual(await turn,[])
   assert.equal((await db.findOne({_id:other._id}))?.state,'human')
 })
+
+test('an uncertain result never becomes a success or a second blind write',async()=>{
+  let writes=0
+  const api=new Tms(randomUUID(),async(_,opts)=>{
+    if(opts?.method==='POST'){writes++;throw Error('timeout')}
+    return Response.json({status:'NDR',timeline:[{event:'REATTEMPT_SCHEDULED'}],next_attempt:{date:day,slot:'evening'}})
+  })
+  await assert.rejects(api.write(n.awb,intent(n,'reattempt',{date:day,slot:'morning'}),false,async()=>true,()=>{}))
+  assert.equal(writes,1)
+})
+test('cancelling a refusal clears intent and Sunday is rejected',async()=>{
+  const c=start(n,'','',false)
+  const tms=new Tms(randomUUID())
+  await receive(c,'I never ordered this',tms,day)
+  assert.equal(c.state,'confirm')
+  await receive(c,'no',tms,day)
+  await receive(c,'ok',tms,day)
+  assert(!c.plan)
+  await receive(c,'Sunday evening',tms,day)
+  assert(!c.draft.date)
+  await receive(c,'tomorrow morning',tms,day)
+  assert.equal(c.action,'reattempt')
+})

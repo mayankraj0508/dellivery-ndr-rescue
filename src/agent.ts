@@ -104,7 +104,7 @@ export async function receive(c:Chat,raw:string,tms:Pick<Tms,'serves'>,day=u.tod
   }
   const target:Action|undefined=u.refusal(s)||guess?.intent==='refuse'?'rto':
     (u.prepaid(s)||guess?.intent==='prepaid')&&!/not (?:prepaid|online)|no online|online nahi/.test(s)?'payment-mode':
-    u.address(s)||guess?.intent==='address'||(c.n.reason_code==='ADDRESS_ISSUE'&&/\d/.test(s))?'address':
+    u.address(s)||guess?.intent==='address'||(c.n.reason_code==='ADDRESS_ISSUE'&&!date&&/\d/.test(s))?'address':
     date||slot||guess?.intent==='reschedule'||/reschedule|retry|deliver again|दोबारा|மீண்டும்/.test(s)?'reattempt':
     c.state==='open'&&c.action==='address'?'address':undefined
   if(!target){

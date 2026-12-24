@@ -16,13 +16,13 @@
   },
   "dependencies": {
     "express": "^5.1.0",
-    "mongodb": "^6.20.0",
+    "mongodb": "^7.9.0",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
-    "zod": "^3.25.76",
+    "zod": "^4.6.7",
     "tsx": "^4.20.6",
     "dotenv": "^17.2.3",
-    "mongodb-memory-server": "^10.2.3",
+    "mongodb-memory-server": "^11.6.1",
     "fflate": "^0.8.2"
   },
   "devDependencies": {

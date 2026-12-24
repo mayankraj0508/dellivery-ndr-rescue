@@ -43,10 +43,11 @@ export function fields(raw:string,old:Record<string,string>){
   const out={...old}
   const pin=raw.match(/\b\d{6}\b/)?.[0]
   if(pin)out.pincode=pin
+  if(/\b\d{5}\b/.test(raw)&&!pin)delete out.pincode
   let s=raw.split(/[।.]/).filter(x=>/\d/.test(x)).at(-1)||raw
   s=s.replace(/(?:pin(?:code)?|पिन(?:कोड)?|பின்(?:கோடு)?)?\s*[:\-]?\s*\b\d{6}\b/ig,'')
-    .replace(/^.*?(?:address(?: is)?|पता|முகவரி|pata)\s*[:=-]?\s*/i,'').replace(/^[\s,.-]+|[\s,.-]+$/g,'')
-  if(!pin)s=s.replace(/,?\s*(?:pin\s*)?\d{5}\s*$/i,'')
+    .replace(/^.*?(?:address(?: is)?|पता|முகவரி|pata(?: hai)?)\s*[:=-]?\s*/i,'').replace(/^[\s,.-]+|[\s,.-]+$/g,'')
+  if(!pin)s=s.replace(/,?\s*(?:(?:pin|पिन|பின்)\s*)?\d{5}\s*$/i,'')
   s=s.replace(/,\s*(?:pin|பின்|पिन)\s*$/i,'')
   const pieces=s.split(/\s*(?:landmark(?: is)?|लैंडमार्क|அடையாளம்)\s*[:=-]?\s*/i)
   if(pieces.length>1)out.landmark=pieces[1].trim()
@@ -71,14 +72,16 @@ const vocab=new Set('please want need i order ordered delivery parcel cash cod p
 export function redact(s:string){
   return s.toLowerCase().split(/[^\p{L}\p{M}]+/u).filter(w=>vocab.has(w)).slice(0,40).join(' ')
 }
+let blockedUntil=0
 const cache=new Map<string,z.infer<typeof schema>>()
 export async function understand(s:string,timeout=3500){
   const key=process.env.LLM_API_KEY
   const text=redact(s)
   if(!key||!text||address(s)||injection(s))return
-  const model=process.env.GEMINI_MODEL||'gemini-2.5-flash-lite'
+  const model=process.env.GEMINI_MODEL||'gemini-3.1-flash-lite'
   const id=model+':'+text
   if(cache.has(id))return cache.get(id)
+  if(timeout<=3500&&Date.now()<blockedUntil)return
   try{
     const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{
       method:'POST',headers:{'x-goog-api-key':key,'Content-Type':'application/json'},signal:AbortSignal.timeout(timeout),
@@ -89,6 +92,7 @@ export async function understand(s:string,timeout=3500){
         }}}})
     })
     if(!r.ok){
+      if(r.status===429)blockedUntil=Date.now()+Math.max(60000,Number(r.headers.get('retry-after')||0)*1000)
       const err:any=await r.json().catch(()=>({}))
       const reason=String(err.error?.details?.[0]?.reason||'')
       if(usage.failed<5)console.warn('Model HTTP',r.status,/^[A-Z_]{1,45}$/.test(reason)?reason:'')

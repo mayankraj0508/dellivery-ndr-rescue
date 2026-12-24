@@ -16,7 +16,7 @@ export async function verifyFlash(){
     .sort((a:string,b:string)=>b.localeCompare(a,'en',{numeric:true}))
   if(!stable.length)stable.push('gemini-2.5-flash-lite','gemini-2.5-flash')
   console.log('Flash candidates',stable.join(', '))
-  const choices=['gemini-2.5-flash-lite','gemini-3.1-flash-lite',...stable].filter(m=>stable.includes(m))
+  const choices=['gemini-3.1-flash-lite','gemini-2.5-flash-lite',...stable].filter(m=>stable.includes(m))
   for(const model of new Set(choices)){
     process.env.GEMINI_MODEL=model
     const result=await understand('please pay online',8000)

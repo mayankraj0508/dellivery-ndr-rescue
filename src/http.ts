@@ -60,7 +60,9 @@ export function appFor(s:Service,env:NodeJS.ProcessEnv){
     res.json(c)
   })
   app.post('/api/ops/:id/takeover',async(req,res)=>{
-    const r=await s.takeover(ident.parse(req.params.id))
+    const _id=ident.parse(req.params.id)
+    if(!await s.db.countDocuments({_id,eval:false}))return void res.sendStatus(404)
+    const r=await s.takeover(_id)
     res.sendStatus(r.modifiedCount?200:409)
   })
   app.post('/api/ops/:id/reply',async(req,res)=>{
