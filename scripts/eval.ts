@@ -44,7 +44,7 @@ for(const [subset,group] of [['dev',rows.slice(0,210)],['held',rows.slice(210)]]
     const pass=action===g.action&&details&&(!actionable||!!c.plan)
     const confirmed=pass&&!!c.plan
     if(pass)correct++
-    if(confirmed&&['prepaid','address_update','reattempt'].includes(action))rescued++
+    if(confirmed&&['address_update','reattempt'].includes(action))rescued++
     if(!pass){
       const key=g.action+' → '+(action===g.action?'fields':action)
       errors[key]=(errors[key]||0)+1

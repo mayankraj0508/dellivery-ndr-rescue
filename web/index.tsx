@@ -5,6 +5,11 @@ import './index.css'
 const id=location.pathname.split('/chat/')[1]
 const fmt=(ms:number)=>new Date(ms).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'})
 const label=(s:string)=>s.toLowerCase().replaceAll('_',' ')
+function status(c:Chat){
+  if(c.state==='human')return c.pause==='timeout'?'No response':c.pause==='desk'?'Desk took over':'Desk review'
+  if(c.state==='resolved'&&c.result==='payment-mode')return 'Payment pending'
+  return c.state
+}
 async function api(path:string,token='',body?:object){
   const res=await fetch('/api/'+path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(body)})
   if(!res.ok)throw Error(res.status===401?'Check your access token.':res.status===422?'Message blocked by policy.':'Request failed. Please retry.')
@@ -30,7 +35,9 @@ function Customer(){
   async function load(text?:string){const result=await api('chat/'+id,'',{text});put(result);fail('')}
   useEffect(()=>{const run=()=>load().catch(e=>fail(e.message));run();const t=setInterval(run,4000);return()=>clearInterval(t)},[])
   return <main className="phone"><header><div className="logo"><b>↗</b>{data?.brand||'Dellivery'}</div>Delivery support</header>
-    {err&&<em>{err}</em>}<Thread customer events={data?.events||[]}/>{data&&!['stopped','closed','resolved'].includes(data.state)?<Composer send={load}/>:<footer>{data?'Chat closed':'Connecting…'}</footer>}</main>
+    {err&&<em>{err}</em>}<Thread customer events={data?.events||[]}/>{data&&data.state!=='stopped'&&data.state!=='closed'&&(data.state!=='resolved'||data.canCorrect)?
+      <Composer send={load}/>:<footer>{data?'Chat closed':'Connecting…'}
+      {data&&data.state!=='stopped'&&<button onClick={()=>load('STOP').catch(e=>fail(e.message))}>STOP</button>}</footer>}</main>
 }
 function Desk(){
   const [token,auth]=useState(sessionStorage.getItem('desk')||''),[error,fail]=useState('')
@@ -54,14 +61,14 @@ function Desk(){
   return <><header><Logo/>{token&&<button className="quiet" onClick={()=>{sessionStorage.clear();location.reload()}}>Sign out</button>}</header>
     {error&&<em>{error}</em>}{!token?<main className="login"><h1>Rescue desk</h1><p>Sign in to manage failed deliveries.</p><form onSubmit={e=>{e.preventDefault();auth(String(new FormData(e.currentTarget).get('token')))}}><input aria-label="Access token" placeholder="Access token" type="password" name="token" required/><button>Sign in →</button></form></main>:
     <main><div className="heading"><h1>Delivery exceptions</h1><span>● Live · IST</span></div>
-    <section>{[['Contacted',m?.contacted],['Resolved',m?.resolved],['Rescue actions',(m?.rescuePct??0)+'%'],['Median resolution',m?.medianMin==null?'—':m.medianMin+' min']].map(([name,v])=><div key={name}>{name}<strong>{v??'—'}</strong></div>)}</section>
+    <section>{[['Web chats created',m?.contacted],['Payment pending',m?.paymentPending],['Resolved',m?.resolved],['Rescue actions',m?m.rescued+' of '+m.contacted+' ('+m.rescuePct+'%)':'—'],['Median resolution',m?.medianMin==null?'—':m.medianMin+' min']].map(([name,v])=><div key={name}>{name}<strong>{v??'—'}</strong></div>)}</section>
     <div className="workspace"><aside><form onSubmit={e=>e.preventDefault()}><input placeholder="Search AWB, reason, brand" aria-label="Search" value={q} onChange={e=>{search(e.target.value);go(0);pick('')}}/>
       <select aria-label="State" onChange={e=>{filter(e.target.value);go(0);pick('')}}><option value="">All states</option>{['open','confirm','writing','human','resolved','closed','stopped'].map(v=><option key={v}>{v}</option>)}</select></form>
       <div className="list">{data?.rows.map((r:Chat)=><button key={r._id} className={'row '+(chat?._id===r._id?'selected':'')} onClick={()=>pick(r._id)}>
-      <time>{fmt(r.updated)}</time><b>{r.n.brand}</b> · {r.lang}<p>{r.n.awb}</p><span className={'tag '+r.state}>{r.state}</span>{label(r.n.reason_code)}</button>)}{data&&!data.rows.length&&<p>No matching shipments</p>}</div>
+      <time>{fmt(r.updated)}</time><b>{r.n.brand}</b> · {r.lang}<p>{r.n.awb}</p><span className={'tag '+r.state}>{status(r)}</span>{label(r.n.reason_code)}</button>)}{data&&!data.rows.length&&<p>No matching shipments</p>}</div>
       <footer><button disabled={!page} onClick={()=>{go(page-1);pick('')}}>←</button>Page {page+1}<button disabled={!data?.more} onClick={()=>{go(page+1);pick('')}}>→</button></footer></aside>
-      {chat?<div className="detail"><footer><div><b>{chat.n.awb}</b><p>{chat.n.brand} · Attempt {chat.n.attempt_no} · {chat.state}</p></div><a href={'/chat/'+chat._id} target="_blank" rel="noreferrer">Open chat ↗</a>
-      {['open','confirm','writing'].includes(chat.state)&&<button onClick={()=>api('ops/'+chat._id+'/takeover',token,{}).then(()=>update(version+1)).catch(e=>fail(e.message))}>Take over</button>}</footer>
+      {chat?<div className="detail"><footer><div><b>{chat.n.awb}</b><p>{chat.n.brand} · Attempt {chat.n.attempt_no} · {status(chat)}</p></div><a href={'/chat/'+chat._id} target="_blank" rel="noreferrer">Open chat ↗</a>
+      {(['open','confirm','writing'].includes(chat.state)||chat.pause==='timeout')&&<button onClick={()=>api('ops/'+chat._id+'/takeover',token,{}).then(()=>update(version+1)).catch(e=>fail(e.message))}>Take over</button>}</footer>
       <Thread key={chat._id} events={chat.events}/>{chat.state==='human'&&!chat.muted&&<Composer key={'reply'+chat._id} send={async text=>{await api('ops/'+chat._id+'/reply',token,{text});update(version+1)}}/>}</div>:<footer>Select a shipment to see its timeline.</footer>}</div></main>}</>
 }
 createRoot(document.getElementById('root')!).render(id?<Customer/>:<Desk/>)

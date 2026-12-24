@@ -43,3 +43,9 @@ export async function benchmark(withModel=false){
  }
  console.log('Fresh results',JSON.stringify({hits,total:cases.length*4,...withModel?{modelHits,changed,used,usage}:{}}))
 }
+
+if(process.argv[1]?.endsWith('/fresh.ts')){
+ const live=process.argv.includes('--model')
+ if(live&&!process.env.LLM_API_KEY)throw Error('Missing model key')
+ await benchmark(live)
+}

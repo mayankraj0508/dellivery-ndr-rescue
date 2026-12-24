@@ -159,6 +159,8 @@ test('Tamil payment inflections and abusive language are routed locally', async 
   assert.equal(c.action,'payment-mode')
   assert.equal(c.lang,'ta')
   await receive(c,'நீங்கள் பயனற்றவர்',api,day)
+  assert.equal(c.state,'confirm')
+  await receive(c,'முட்டாள்',api,day)
   assert.equal(c.state,'closed')
   assert(!c.plan)
 })

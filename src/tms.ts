@@ -96,7 +96,9 @@ export class Tms{
   }
   async serves(pin:string){
     if(!/^[1-9]\d{5}$/.test(pin))return false
-    return (await this.request('pincodes/'+pin)).serviceable===true
+    const result=await this.request('pincodes/'+pin)
+    if(typeof result?.serviceable!=='boolean'||(result.pincode!==undefined&&result.pincode!==pin)||result.error)throw new TmsError(502)
+    return result.serviceable
   }
   async write(awb:string,i:Intent,restart:boolean,allowed:()=>Promise<boolean>,audit:(s:string)=>void){
     const path='shipments/'+encodeURIComponent(awb)

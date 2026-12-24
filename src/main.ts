@@ -1,6 +1,5 @@
 import 'dotenv/config'
 import {spawn} from 'node:child_process'
-import {writeFileSync} from 'node:fs'
 import {verifyFlash} from './model.ts'
 import {MongoClient} from 'mongodb'
 import {Service} from './service.ts'
@@ -24,10 +23,6 @@ async function boot(){
   phase="TMS tenant"
   const service=new Service(db.db().collection<Chat>('conversations'),env.APP_SECRET!)
   env.TMS_API_KEY ||= await service.tenant()
-  if(env.RENDER){
-    const names=['TMS_API_KEY','MONGODB_URI','APP_SECRET','LLM_API_KEY','ENABLE_EVAL_HOOKS','OPS_TOKEN','WEBHOOK_TOKEN','RENDER_API_KEY']
-    writeFileSync('.env',names.map(k=>k+'='+JSON.stringify(env[k]||'')).join('\n'),{mode:0o600})
-  }
   phase="Mongo indexes and recovery"
   await service.init()
 
@@ -40,9 +35,9 @@ async function boot(){
     task.on('exit',code=>console.log('Model replay exit',code))
   }
   const key=env.TMS_API_KEY!
-  if(env.RENDER){
-    import('../scripts/check-tenant.ts').then(m=>m.inspect(key,['846003','560001'])).catch(()=>console.warn('Coverage check failed'))
+  if(env.RENDER_SERVICE_ID==='srv-dcmcfhavcj2c73914svg'){
     import('../scripts/fresh.ts').then(m=>m.benchmark(true)).catch(()=>console.warn('Fresh results failed'))
+    import('../scripts/seed.ts').then(m=>m.seed(service,key,'field-check-20261224')).catch(()=>console.warn('Manual batch failed'))
   }
   if(env.RENDER_EXTERNAL_URL){
     const url=env.RENDER_EXTERNAL_URL+'/api/events/'+env.WEBHOOK_TOKEN

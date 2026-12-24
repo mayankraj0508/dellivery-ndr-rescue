@@ -56,7 +56,7 @@ export class Service{
     this.paused.add(id)
     try{
       return await this.db.updateOne({_id:id,muted:{$ne:true},state:{$nin:['closed','resolved','stopped']}},
-        {$inc:{rev:1},$set:{state:'human',updated:Date.now()},$push:{events:{at:Date.now(),by:'system',text:'Desk took over'}}})
+        {$inc:{rev:1},$set:{state:'human',pause:'desk',updated:Date.now()},$push:{events:{at:Date.now(),by:'system',text:'Desk took over'}}})
     }finally{this.paused.delete(id)}
   }
   async turn(id:string,text?:string,desk=false){
@@ -66,11 +66,11 @@ export class Service{
       const offset=c.events.length
       if(desk&&text){
         if(c.state!=='human'||c.muted)return []
-        event(c,'desk',text);await this.save(c);return []
+        c.pause='desk';event(c,'desk',text);await this.save(c);return []
       }
       const tms=this.client(this.open(c.key))
       const active=async()=>!this.paused.has(id)&&!!await this.db.countDocuments({_id:id,rev:c.rev,state:'writing'})
-      const restart=c.state==='writing'
+      const restart=c.state==='writing'&&!(text&&stop(text)&&!c.muted)
       if(!restart&&text){
         if(c.muted)return []
         try{await receive(c,text,tms)}catch{handoff(c)}
@@ -132,12 +132,13 @@ export class Service{
   }
   async metrics(){
     const rows=await this.db.find({eval:false},{projection:{state:1,created:1,closed:1,result:1,'n.attempted_at':1}}).toArray()
-    const resolved=rows.filter(x=>x.state==='resolved')
-    const saved=resolved.filter(x=>['reattempt','address','payment-mode'].includes(x.result!))
+    const completed=rows.filter(x=>x.state==='resolved')
+    const resolved=completed.filter(x=>x.result!=='payment-mode')
+    const saved=resolved.filter(x=>['reattempt','address'].includes(x.result!))
     const times=resolved.map(c=>c.closed!-c.created).sort((a,b)=>a-b)
     const mid=Math.floor(times.length/2)
-    return {contacted:rows.length,resolved:resolved.length,rescued:saved.length,
-      rescuePct:Math.round(100*saved.length/Math.max(1,rows.length)),
+    return {paymentPending:completed.length-resolved.length,contacted:rows.length,resolved:resolved.length,rescued:saved.length,
+      rescuePct:Number((100*saved.length/Math.max(1,rows.length)).toFixed(2)),
       medianMin:times.length?Math.round((times[mid]+times[Math.floor((times.length-1)/2)])/120000):null,
       within30:rows.filter(x=>x.created-Date.parse(x.n.attempted_at)<=1800000).length}
   }

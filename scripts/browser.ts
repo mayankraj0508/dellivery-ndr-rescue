@@ -14,7 +14,7 @@ const chat=await service.ingest(n,randomUUID())
 const token=randomUUID()
 const server=appFor(service,{OPS_TOKEN:token}).listen(0)
 const url='http://localhost:'+(server.address() as any).port
-const browser=await chromium.launch({channel:'chrome'})
+const browser=await chromium.launch(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{channel:'chrome'})
 try{
   const desk=await browser.newPage()
   const errors:string[]=[]
@@ -23,6 +23,8 @@ try{
   await desk.getByLabel('Access token').fill(token)
   await desk.getByRole('button',{name:/Sign in/}).click()
   await desk.getByRole('button',{name:'Take over'}).waitFor()
+  await desk.getByText('Web chats created').waitFor()
+  await desk.getByText('Payment pending').waitFor()
   await desk.getByLabel('Search').fill('fixture')
   await desk.locator('.row').click()
   const phone=await browser.newPage({viewport:{width:375,height:780}})
@@ -34,6 +36,7 @@ try{
   await phone.getByText(/Confirm this/).waitFor()
   assert(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   await desk.getByRole('button',{name:'Take over'}).click()
+  await desk.locator('.row').getByText('Desk took over').waitFor()
   await desk.getByLabel('Message',{exact:true}).fill('I will check this.')
   await desk.getByRole('button',{name:/Send/}).click()
   await phone.getByText('I will check this.',{exact:false}).waitFor()

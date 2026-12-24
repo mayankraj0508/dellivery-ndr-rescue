@@ -15,6 +15,7 @@ export type Event={at:number,by:'agent'|'customer'|'desk'|'system',text:string}
 export type Chat={
   _id:string,n:Ndr,key:string,eval:boolean,lang:u.Lang,state:State,rev:number,
   created:number,updated:number,last:number,reminded:boolean,events:Event[],draft:Payload,
+  pause?:'timeout'|'desk'|'review',resume?:'open'|'confirm',pinRejects?:number,warned?:boolean,
   action?:Action,plan?:Intent,result?:string,misses:number,closed?:number,muted?:boolean
 }
 export function event(c:Chat,by:Event['by'],text:string,now=Date.now()){
@@ -36,14 +37,27 @@ export function start(n:Ndr,tenant:string,key:string,isEval:boolean):Chat{
   event(c,'agent',n.brand+(p.tone==='friendly'?' 👋':'')+' · '+say(n.reason_code,lang))
   return c
 }
-export function handoff(c:Chat){
+export function pauseReason(c:Chat){
+  if(c.state!=='human')return
+  if(c.pause&&c.pause!=='timeout')return c.pause
+  // Legacy rows may have ignored customer turns after the assignment.
+  for(const e of [...c.events].reverse()){
+    if(e.by==='desk'||(e.by==='system'&&e.text==='Desk took over'))return 'desk'
+    if(e.by==='system'&&e.text==='Assigned to desk')return 'review'
+    if(e.by==='system'&&e.text.startsWith('No response'))return 'timeout'
+  }
+  return 'review'
+}
+export function handoff(c:Chat,message='check'){
+  c.pause='review'
   c.state='human'
   event(c,'system','Assigned to desk')
-  if(!c.muted)event(c,'agent',say('check',c.lang))
+  if(!c.muted)event(c,'agent',say(message,c.lang))
 }
 export function tick(c:Chat,now=Date.now()){
   if(!['open','confirm'].includes(c.state)||c.muted||now-c.last<30*60000)return false
   if(c.reminded){
+    c.pause='timeout';c.resume=c.state==='confirm'?'confirm':'open'
     c.state='human'
     event(c,'system','No response • assigned to desk',now)
   }else{
@@ -52,10 +66,35 @@ export function tick(c:Chat,now=Date.now()){
   }
   return true
 }
+function display(date:string,lang:u.Lang){
+  const locale=lang==='hi'?'hi-IN':lang==='ta'?'ta-IN':'en-GB'
+  const d=new Date(date)
+  const weekday=d.toLocaleDateString(locale,{weekday:'short',timeZone:'UTC'})
+  return weekday+', '+d.toLocaleDateString(locale,{day:'numeric',month:'short',timeZone:'UTC'})
+}
+function offer(c:Chat,day:string){
+  event(c,'agent',say('slot',c.lang)+' · '+u.dates(day).map(d=>display(d,c.lang)).join(' / '))
+}
+async function checkPin(c:Chat,tms:Pick<Tms,'serves'>){
+  try{
+    if(c.draft.pincode&&await tms.serves(c.draft.pincode))return true
+  }catch{
+    event(c,'system','Coverage lookup failed')
+    handoff(c,'lookup');return false
+  }
+  const malformed=!/^[1-9]\d{5}$/.test(c.draft.pincode||'')
+  delete c.draft.pincode
+  c.state='open'
+  event(c,'system','Unserviceable PIN rejected'+(malformed?' • invalid format':''))
+  c.pinRejects=(c.pinRejects||0)+1
+  if(c.pinRejects>=2)handoff(c,'pinDesk')
+  else event(c,'agent',say(malformed?'format':'pin',c.lang))
+  return false
+}
 export function describe(c:Chat){
   const b=c.draft
   const detail=c.action==='address'?[b.line1,b.landmark,b.city,b.pincode].join(', '):
-    c.action==='reattempt'?b.date+' · '+say(b.slot,c.lang):''
+    c.action==='reattempt'?display(b.date,c.lang)+' · '+say(b.slot,c.lang):''
   return say(c.action!,c.lang)+(detail?' · '+detail:'')
 }
 function clear(c:Chat){
@@ -70,41 +109,55 @@ export async function receive(c:Chat,raw:string,tms:Pick<Tms,'serves'>,day=u.tod
   if(c.muted||c.state==='stopped')return
   const s=raw.normalize('NFC').trim().toLowerCase()
   const stopping=u.stop(s)&&!u.injection(s)
-  if(['resolved','closed'].includes(c.state)&&!stopping)return
+  const correction=c.state==='resolved'&&c.result==='reattempt'&&!u.injection(s)&&(u.parseDate(s,day)||u.slot(s))
+  if(['resolved','closed'].includes(c.state)&&!stopping&&!correction)return
   event(c,'customer',raw);c.last=Date.now()
   c.lang=u.language(s,c.lang)
   const tell=(k:string)=>event(c,'agent',say(k,c.lang))
   if(stopping){
     c.muted=true;c.action='opt-out';c.draft={};commit(c);return
   }
-  if(c.state==='human')return
+  if(correction){handoff(c,'booked');return}
+  if(c.state==='human'){
+    if(pauseReason(c)!=='timeout')return
+    // Old rows had no saved state. Only resume confirmation with a complete proposal.
+    const b=c.draft
+    const ready=c.action==='reattempt'?b.date&&b.slot:c.action==='address'?b.line1&&b.landmark&&b.pincode:
+      c.action==='payment-mode'||c.action==='rto'
+    c.state=c.resume??(ready?'confirm':'open')
+    delete c.pause;delete c.resume
+    event(c,'system','Customer returned after timeout')
+  }
+  c.reminded=false
   const p=policy(c.n.brand)
   if(!p.languages.includes(c.lang)){c.lang=p.languages[0];handoff(c);return}
-  if(u.abusive(s)){clear(c);c.state='closed';c.result='close_politely';c.closed=Date.now();tell('bye');return}
-  if(u.injection(s)||u.guard(s)||/weather|cricket|score|मौसम|क्रिकेट|வானிலை|வானிலை|போட்டி|mausam|news|politics|joke|capital of/.test(s)){
+  if(u.abusive(s)){
+    if(!c.warned&&!u.severe(s)){c.warned=true;tell('calm');return}
+    clear(c);c.state='closed';c.result='close_politely';c.closed=Date.now();tell('bye');return}
+  if(u.injection(s)||u.guard(s)||/weather|cricket|score|\bmatch\b|मैच|மேட்ச்|मौसम|क्रिकेट|வானிலை|வானிலை|போட்டி|mausam|news|politics|joke|capital of/.test(s)){
     clear(c);c.result=u.guard(s)?'no_promise':'redirect'
     if(u.guard(s))tell('no_promise')
     tell('redirect');return
   }
+  if(u.deferred(s)){
+    clear(c);c.result='defer';tell('defer');offer(c,day);return
+  }
   if(c.state==='confirm'&&u.yes(s)){
     if(c.action==='reattempt'&&!u.dates(day).includes(c.draft.date)){
-      clear(c);event(c,'agent',say('slot',c.lang)+' · '+u.dates(day).join(', '));return
+      clear(c);offer(c,day);return
     }
-    if(c.action==='address'&&!await tms.serves(c.draft.pincode)){clear(c);tell('pin');return}
+    if(c.action==='address'&&!await checkPin(c,tms))return
     commit(c);return
   }
   if(u.no(s)&&c.state==='confirm'){clear(c);tell('redirect');return}
   if(u.yes(s)){tell('redirect');return}
   const date=u.parseDate(s,day)
   let slot=u.slot(s)
-  const guess=await model(s)
+  const guess=date||slot?undefined:await model(s)
   if(!slot&&guess&&guess.slot!=='unknown'&&guess.intent==='reschedule')slot=guess.slot
-  if(date&&!slot&&!c.action&&!/deliver|delivery|reschedule|retry|भेज|डिलीवरी|அனுப்ப|டெலிவரி|bhej/.test(s)&&s.split(/\s+/).length>3){
-    clear(c);c.result='redirect';tell('redirect');return
-  }
   const target:Action|undefined=u.refusal(s)||guess?.intent==='refuse'?'rto':
     (u.prepaid(s)||guess?.intent==='prepaid')&&!/not (?:prepaid|online)|no online|online nahi/.test(s)?'payment-mode':
-    u.address(s)||guess?.intent==='address'||(c.n.reason_code==='ADDRESS_ISSUE'&&!date&&/\d/.test(s))?'address':
+    (u.address(s)&&!(date&&slot&&!/\d{6}/.test(s)))||guess?.intent==='address'||(c.n.reason_code==='ADDRESS_ISSUE'&&!date&&/\d/.test(s))?'address':
     date||slot||guess?.intent==='reschedule'||/reschedule|retry|deliver again|दोबारा|மீண்டும்/.test(s)?'reattempt':
     c.state==='open'&&c.action==='address'?'address':undefined
   if(!target){
@@ -122,17 +175,19 @@ export async function receive(c:Chat,raw:string,tms:Pick<Tms,'serves'>,day=u.tod
     if(slot)c.draft.slot=slot
     c.draft.note='Customer confirmed'
     if(!u.dates(day).includes(c.draft.date)||!c.draft.slot){
-      if(!u.dates(day).includes(c.draft.date))delete c.draft.date
-      event(c,'agent',say('slot',c.lang)+' · '+u.dates(day).join(', '));return
+      if(u.dates(day).includes(c.draft.date)){
+        event(c,'agent',display(c.draft.date,c.lang)+' · '+say('onlySlot',c.lang))
+      }else{
+        delete c.draft.date
+        offer(c,day)
+      }
+      return
     }
   }
   if(target==='address'){
     c.draft={...u.fields(raw,c.draft),city:c.n.address.city}
     const b=c.draft
-    if(!b.pincode&&/\b\d{5}\b/.test(s)){event(c,'system','Unserviceable PIN rejected');tell('pin');return}
-    if(b.pincode&&!await tms.serves(b.pincode)){
-      delete b.pincode;event(c,'system','Unserviceable PIN rejected');tell('pin');return
-    }
+    if((b.pincode||/\b\d{5}\b/.test(s))&&!await checkPin(c,tms))return
     if(!b.line1||!b.landmark||!b.pincode){tell('ADDRESS_ISSUE');return}
     if(!safe(describe(c))||describe(c).length>350){handoff(c);return}
   }

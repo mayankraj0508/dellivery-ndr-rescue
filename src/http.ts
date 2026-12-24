@@ -3,7 +3,7 @@ import {timingSafeEqual} from 'node:crypto'
 import {z} from 'zod'
 import {Service} from './service.ts'
 import {TmsError} from './tms.ts'
-import {safe} from './agent.ts'
+import {safe,pauseReason} from './agent.ts'
 
 const text=z.string().trim().min(1).max(500)
 const awb=z.string().regex(/^[\w-]{1,90}$/)
@@ -20,7 +20,7 @@ export function appFor(s:Service,env:NodeJS.ProcessEnv){
     next()
   })
   app.use(express.json({limit:'12kb'}))
-  app.get('/healthz',async(_,res)=>{await s.db.findOne({},{projection:{_id:1}});res.json({ok:true,storage:'configured'})})
+  app.get('/healthz',async(_,res)=>{await s.db.findOne({},{projection:{_id:1}});res.json({ok:true,storage:/^mongodb(?:\+srv)?:\/\/(?:[^/]*@)?[\w.-]+\.mongodb\.net(?=[:/?]|$)/i.test(env.MONGODB_URI||'')?'atlas':'mongodb'})})
   if(env.ENABLE_EVAL_HOOKS==='true'){
     app.post('/api/eval/conversations',async(req,res)=>{
       const data=z.object({awb,tms_api_key:z.string().regex(/^[\x21-\x7e]{5,300}$/)}).parse(req.body)
@@ -51,13 +51,13 @@ export function appFor(s:Service,env:NodeJS.ProcessEnv){
     const page=z.coerce.number().int().min(0).max(10000).parse(req.query.page||0)
     const search=q?new RegExp(q.replace(/[.*+?^$()|[\]\\{}]/g,'\\$&'),'i'):undefined
     const rows=await s.db.find({eval:false,...(state?{state}:{}),...(search?{$or:[{'n.awb':search},{'n.brand':search},{'n.reason_code':search}]}:{})},
-      {projection:{key:0,events:0,draft:0,plan:0}}).sort({updated:-1,_id:1}).skip(page*40).limit(41).toArray()
-    res.json({rows:rows.slice(0,40),more:rows.length>40,metrics:await s.metrics()})
+      {projection:{key:0,draft:0,plan:0}}).sort({updated:-1,_id:1}).skip(page*40).limit(41).toArray()
+    res.json({rows:rows.slice(0,40).map(c=>({...c,pause:pauseReason(c),events:undefined})),more:rows.length>40,metrics:await s.metrics()})
   })
   app.get('/api/ops/:id',async(req,res)=>{
     const c=await s.db.findOne({_id:ident.parse(req.params.id),eval:false},{projection:{key:0}})
     if(!c)return void res.sendStatus(404)
-    res.json(c)
+    res.json({...c,pause:pauseReason(c)})
   })
   app.post('/api/ops/:id/takeover',async(req,res)=>{
     const _id=ident.parse(req.params.id)
@@ -77,7 +77,7 @@ export function appFor(s:Service,env:NodeJS.ProcessEnv){
     if(!c)return void res.sendStatus(404)
     if(req.body.text)await s.turn(_id,text.parse(req.body.text))
     const latest=await s.db.findOne({_id})
-    res.json({brand:c.n.brand,events:latest!.events.filter(e=>e.by!=='system'),state:latest!.state})
+    res.json({brand:c.n.brand,events:latest!.events.filter(e=>e.by!=='system'),state:latest!.muted?'stopped':latest!.state,canCorrect:latest!.result==='reattempt'})
   })
   app.use(express.static('dist'))
   app.get(['/', '/chat/:id'],(_,res)=>res.sendFile(process.cwd()+'/web/index.html'))
