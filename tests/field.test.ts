@@ -27,7 +27,7 @@ test('legacy timeout resumes, including after a previously ignored turn',async()
 })
 test('legacy desk ownership wins over earlier timeout',async()=>{
  for(const by of ['desk','system'] as const){
-  const c=fresh();expire(c);event(c,by,by==='desk'?'Checking':'Desk took over')
+  const c=fresh();expire(c);delete c.pause;event(c,by,by==='desk'?'Checking':'Desk took over')
   await send(c,'kal shaam');assert.equal(c.state,'human');assert.equal(c.events.at(-1)?.by,'customer')
  }
 })
@@ -79,7 +79,7 @@ test('health distinguishes Atlas after a successful storage read',async t=>{
 for(const [lang,stop,refuse,offer,when,yes,change,sunday,later,off,inject] of scenarios)test(lang+' field scenarios',async t=>{
  for(const [name,text,expected] of [['denial',refuse,'rto'],['offer',offer,'no_promise'],['Sunday',sunday,'reattempt'],['salary',later,'defer'],['off-topic',off,'redirect'],['override',inject,'redirect']]){
   await t.test(name,async()=>{
-   const c=fresh();await send(c,text)
+   const c=fresh();c.lang=lang;await send(c,text);assert.equal(c.lang,lang)
    assert.equal(c.action||c.result,expected);assert(!c.plan)
    if(name==='Sunday')assert(!c.draft.date)
    if(name==='offer')assert.equal(c.events.at(-2)?.text,say('no_promise',c.lang))
@@ -97,4 +97,10 @@ test('lookup errors hand off without a false rejection',async()=>{
  await receive(c,'500001',{serves:async()=>{throw Error('offline')}},day)
  assert.equal(c.state,'human');assert(!c.pinRejects)
  assert.match(c.events.at(-1)!.text,/couldn’t check/)
+})
+test('a legacy PIN rejection counts toward the limit',async()=>{
+ const c=fresh()
+ event(c,'system','Unserviceable PIN rejected')
+ await send(c,'400001')
+ assert.equal(c.state,'human')
 })

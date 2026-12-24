@@ -39,7 +39,7 @@ export function start(n:Ndr,tenant:string,key:string,isEval:boolean):Chat{
 }
 export function pauseReason(c:Chat){
   if(c.state!=='human')return
-  if(c.pause&&c.pause!=='timeout')return c.pause
+  if(c.pause)return c.pause
   // Legacy rows may have ignored customer turns after the assignment.
   for(const e of [...c.events].reverse()){
     if(e.by==='desk'||(e.by==='system'&&e.text==='Desk took over'))return 'desk'
@@ -85,8 +85,9 @@ async function checkPin(c:Chat,tms:Pick<Tms,'serves'>){
   const malformed=!/^[1-9]\d{5}$/.test(c.draft.pincode||'')
   delete c.draft.pincode
   c.state='open'
+  c.pinRejects??=c.events.filter(e=>e.by==='system'&&e.text.startsWith('Unserviceable PIN rejected')).length
   event(c,'system','Unserviceable PIN rejected'+(malformed?' • invalid format':''))
-  c.pinRejects=(c.pinRejects||0)+1
+  c.pinRejects++
   if(c.pinRejects>=2)handoff(c,'pinDesk')
   else event(c,'agent',say(malformed?'format':'pin',c.lang))
   return false

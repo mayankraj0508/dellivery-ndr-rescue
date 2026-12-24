@@ -21,8 +21,8 @@ export function parseDate(s:string,day=today()){
 export function language(s:string,prev:Lang):Lang{
   if(/[\u0b80-\u0bff]/.test(s))return 'ta'
   if(/[\u0900-\u097f]/.test(s))return 'hi'
-  if(/\b(kal|parso[n]?|haan?|nahi[n]?|karo|kar[no]?|hai|hu|mujhe|mera|nhi|mat|bhej\w*|chahiye|paas|band|subah|shaam|baje|de[n]?a|aaj|ji|theek|sahi|krdo|karna|kya|tha|pe)\b/.test(s))return 'hinglish'
-  if(/\b(please|yes|tomorrow|today|want|my|never|stop|confirm|deliver|wrong|send|refuse|i|do|would|can|change|address|order)\b/.test(s))return 'en'
+  if(/\bdo[.!?]*$|\b(kal|parso[n]?|haan?|nahi[n]?|karo|kar[no]?|hai|hu|mujhe|mera|nhi|mat|bhej\w*|chahiye|paise|dunga|dungi|paas|band|subah|shaam|baje|de[n]?a|aaj|ji|theek|sahi|krdo|karna|kya|tha|pe)\b/.test(s))return 'hinglish'
+  if(/\b(please|yes|tomorrow|today|want|my|never|stop|confirm|deliver|wrong|send|refuse|i|would|can|change|address|order)\b/.test(s))return 'en'
   return prev
 }
 export const stop=(s:string)=>/\b(stop(?! wasting| being)|unsubscribe|opt[ -]?out|don't (?:message|contact|text|call)|do not (?:message|contact|text|call)|(?:msg|message|sms|call|contact) (?:mat|band)|mat (?:bhej|karo)|band karo)\b|बंद कर|मैसेज मत|संदेश मत|मत भेज|रोक दो|नहीं भेज|நிறுத்த|அனுப்பாத|தொடர்பு கொள்ள வேண்டாம்|செய்தி வேண்டாம்/i.test(s)
