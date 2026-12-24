@@ -60,7 +60,7 @@ test('lost response, random failures before commit and identical retries',async(
   const failCount=1+Math.floor(Math.random()*2)
   const api=new Tms(randomUUID(),async(_,args)=>{
     if(args?.method==='GET')return Response.json(committed?success:{timeline:[],status:'NDR'})
-    keys.add(new Headers(args.headers).get('Idempotency-Key'))
+    keys.add(new Headers(args?.headers).get('Idempotency-Key'))
     if(++writes<=failCount)return new Response('',{status:500})
     committed=true;throw Error('lost response')
   })

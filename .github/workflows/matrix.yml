@@ -1,0 +1,22 @@
+name: Real sandbox against local hooks
+on:
+  workflow_dispatch:
+  push:
+    paths: ['scripts/live.ts', '.github/workflows/matrix.yml']
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    services:
+      mongo:
+        image: mongo:7
+        ports: ['27017:27017']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-fund --no-audit
+      - run: npm run live -- --local
