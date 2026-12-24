@@ -2,7 +2,7 @@ name: Check challenge inputs
 on:
   workflow_dispatch:
   push:
-    paths: ['.github/workflows/discovery.yml', 'scripts/profile.py']
+    paths: ['.github/workflows/discovery.yml', 'scripts/profile.py', 'scripts/probe.py']
 permissions:
   contents: read
 jobs:

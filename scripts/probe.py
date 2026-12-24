@@ -7,7 +7,7 @@ import time, json
 key=None
 def shape(o):
     if isinstance(o,list): return [shape(v) for v in o[:3]]
-    if isinstance(o,dict): return {k:v if k in ['status','action','event','type','event_type','serviceable','code','reason_code','language','next_page'] else shape(v) for k,v in o.items()}
+    if isinstance(o,dict): return {k:v if k in ['status','action','event','type','event_type','serviceable','code','reason_code','language','next_page','payment_mode','opted_out'] else shape(v) for k,v in o.items()}
     return type(o).__name__
 def call(path,data=None,idem=None):
     for i in range(4):
@@ -21,7 +21,7 @@ def call(path,data=None,idem=None):
             time.sleep(float(res.headers.get("Retry-After",2**i)))
             continue
         obj=json.loads(res.read())
-        print(path.split('/')[0],res.status,shape(obj))
+        print(path.split('/')[0].split('?')[0],res.status,shape(obj))
         return obj
     raise RuntimeError("transient failure")
 tenant=call("sandbox/tenants",{})
@@ -43,3 +43,14 @@ if key:
         for i in range(2): call(base+"/reattempt",body,"duplicate-probe")
         call(base)
         call("ndr?awb="+awb)
+
+    import zipfile
+    rows=zipfile.ZipFile("private/pack.zip").open("sample_conversations.jsonl")
+    pin=next(r["gold"]["pincode"] for r in map(json.loads,rows) if r["gold"]["action"]=="address_update")
+    call("pincodes/"+pin)
+    for action,body in [("address",dict(line1="1 Test",landmark="Park",city="Test",pincode=pin)),("payment-mode",{"mode":"prepaid"}),("rto",{"reason":"customer refused"}),("opt-out",{})]:
+        e=call("sandbox/ndr",dict(reason_code="ADDRESS_ISSUE",language="hinglish",customer_name="Test"))
+        if "awb" not in e: break
+        base="shipments/"+e["awb"]
+        call(base+"/"+action,body,"probe-"+action)
+        call(base)
