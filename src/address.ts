@@ -16,6 +16,9 @@ const filler=/^(?:my|mera|mere|मेरा|என்|sorry|it is|hai|है|म
 export function addressParts(raw:string,old:Payload){
   const fields:Payload={}
   if(no(raw.trim()))return fields
+  // A bare request to edit an address is not a place name.
+  if(!/\d|[:,]/.test(raw)&&/(?:address|pata|पता|முகவரி)/i.test(raw)&&
+    /chang|edit|update|bad[al]|बदल|மாற்ற/i.test(raw))return fields
   const pin=raw.match(pinField)
   if(pin)fields.pincode=pin[1]
   const text=raw.replace(pinField,' ').trim()

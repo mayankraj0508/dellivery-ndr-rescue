@@ -82,7 +82,7 @@ export function preference(s:string){
 const times=[
  ['morning',/\bmorning\b|sub[ah]+|savera|सुबह|सवेरे|காலை|kaalai/],
  ['afternoon',/afternoon|noon|dop[ae]?h?[ae]?r|दोपहर|மதிய|பிற்பகல்|mathiyam/],
- ['evening',/evening|night|sha+m|शाम|रात|மாலை|சாயங்கால|maalai/]
+ ['evening',/eve?ning|night|sha+m|शाम|रात|மாலை|சாயங்கால|maalai/]
 ] as const
 export const slotCorrection=(s:string)=>/(?:காலை|மாலை|மதியம்)\s+(?:வேண்டாம்|இல்லை)|(?:सुबह|शाम|दोपहर) (?:को )?नहीं चाहिए/.test(s)
 export const mentionsSlot=(s:string)=>times.some(([,pattern])=>pattern.test(s))

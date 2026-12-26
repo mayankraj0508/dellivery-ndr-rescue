@@ -27,6 +27,10 @@ async function boot(){
   await service.init()
 
   appFor(service,env).listen(Number(env.PORT||3000),'0.0.0.0')
+  if(env.RENDER&&env.LLM_API_KEY){
+    const once=await db.db().collection('registry').updateOne({id:'dev-'+env.RENDER_GIT_COMMIT},{$setOnInsert:{at:new Date()}},{upsert:true})
+    if(once.upsertedCount)import('../scripts/model-simulator.ts').then(m=>m.replay('dev')).catch(()=>console.warn('Dialogue run failed'))
+  }
   if(env.RUN_MODEL_REPLAY==='true'&&env.GEMINI_MODEL){
     const task=spawn(process.execPath,['--import','tsx','scripts/eval.ts','--model','--download'],{
       env:{PATH:env.PATH,LLM_API_KEY:env.LLM_API_KEY,GEMINI_MODEL:env.GEMINI_MODEL,DOTENV_CONFIG_PATH:'/dev/null'},

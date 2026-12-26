@@ -54,7 +54,7 @@ test('a prepaid prediction cannot create or renew a proposal without payment evi
   for(const text of ['please help with my parcel','can you send the tracking link','I am online','I will pay now','my address is incorrect','deliver again','I have no cash']){
     const c=fresh()
     await send(c,'pay online')
-    await send(c,text,async()=>{called++;return {intent:'prepaid',slot:'unknown',language:'en'}})
+    await send(c,text,async()=>{called++;return {intent:'prepaid',slot:'unknown',language:'en',dateExpression:'unknown',paymentPreference:'online',negatedItems:[]}})
     assert.notEqual(c.action,'payment-mode',text)
     await send(c,'yes')
     assert(!c.plan,text)

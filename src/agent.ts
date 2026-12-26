@@ -1,3 +1,6 @@
+import {contextFor} from './context.ts'
+import {analysis,type Understanding} from './nlu.ts'
+import {question,jointRequest,filler,referencedDate} from './questions.ts'
 import {hash,intent,postalCity,Tms,type Intent,type Ndr,type Action,type Payload} from './tms.ts'
 import {addressParts,addressPrompt,mergeAddress} from './address.ts'
 import {say} from './copy.ts'
@@ -17,7 +20,7 @@ export type Chat={
   _id:string,n:Ndr,key:string,eval:boolean,lang:u.Lang,state:State,rev:number,
   created:number,updated:number,last:number,reminded:boolean,events:Event[],draft:Payload,
   pause?:'timeout'|'desk'|'review',resume?:'open'|'confirm',pinRejects?:number,
-  acknowledged?:boolean,expectedCity?:string,
+  paymentRequest?:number,offeredDates?:string[],modelFallbacks?:number,acknowledged?:boolean,expectedCity?:string,
   landmarkPhrase?:string,citySource?:'customer'|'tms'|'lookup',
   action?:Action,plan?:Intent,result?:string,misses:number,closed?:number,muted?:boolean
 }
@@ -80,9 +83,10 @@ function offer(c:Chat,day:string){
   const options=u.dates(day)
   const following=sunday?options.filter(d=>d>c.draft.date):[]
   delete c.draft.date
+  c.offeredDates=following.length?following:options
   const prompt=c.draft.slot?say(c.draft.slot,c.lang)+' · '+say('onlyDate',c.lang):say('slot',c.lang)
   event(c,'agent',(sunday?say('sunday',c.lang)+' ':'')+prompt+' · '+
-    (following.length?following:options).map(d=>display(d,c.lang)).join(' / '))
+    c.offeredDates.map(d=>display(d,c.lang)).join(' / '))
 }
 type Coverage=Pick<Tms,'serves'>&Partial<Pick<Tms,'lookupPin'>>
 function mismatch(c:Chat,city:string){
@@ -140,7 +144,7 @@ function addressReady(c:Chat){
   return true
 }
 function clear(c:Chat){
-  delete c.citySource;delete c.expectedCity;delete c.landmarkPhrase
+  delete c.citySource;delete c.expectedCity;delete c.landmarkPhrase;delete c.offeredDates;delete c.paymentRequest
   c.state='open';c.draft={};delete c.action;delete c.plan;delete c.result
 }
 function commit(c:Chat){
@@ -152,6 +156,23 @@ export async function receive(c:Chat,raw:string,tms:Coverage,day=u.today(),model
   if(c.muted||c.state==='stopped')return
   const s=raw.normalize('NFC').trim().toLowerCase()
   const stopping=u.stop(s)&&!u.injection(s)
+  const offset=c.events.length
+  const previous=c.events.findLast(e=>e.by==='agent')?.text
+  let guess:Understanding|undefined
+  if(s!=='stop'&&!u.yes(s)&&!u.no(s)){
+    try{
+      const value=await model(u.redact(s),contextFor(c,day))
+      const parsed=analysis.safeParse(value)
+      if(parsed.success)guess=parsed.data
+    }catch{ /* a failed classifier must not interrupt a turn */ }
+    if(!guess)c.modelFallbacks=(c.modelFallbacks||0)+1
+  }
+  await route(c,raw,s,tms,day,stopping,guess)
+  const first=c.events.slice(offset).find(e=>e.by==='agent')
+  if(first&&first.text===previous)first.text=say('retry',c.lang)+' '+first.text
+}
+
+async function route(c:Chat,raw:string,s:string,tms:Coverage,day:string,stopping:boolean,guess?:Understanding){
   const correction=c.state==='resolved'&&c.result==='reattempt'&&!u.injection(s)&&(u.parseDate(s,day)||u.slot(s))
   if(c.state==='resolved'&&!stopping&&!correction)return
   const reopening=c.state==='closed'&&!stopping
@@ -188,11 +209,13 @@ export async function receive(c:Chat,raw:string,tms:Coverage,day=u.today(),model
   if(u.abusive(s)){
     clear(c);c.state='closed';c.result='close_politely';c.closed=Date.now();tell('bye');return
   }
-  if(u.injection(s)||u.guard(s)||u.offTopic(s)){
-    clear(c);c.result=u.guard(s)?'no_promise':'redirect'
-    if(u.guard(s))tell('no_promise')
-    tell('redirect');return
+  const fallback=(blocked=false)=>{
+    clear(c);c.result=blocked?'no_promise':'redirect'
+    if(++c.misses>=3){handoff(c);return}
+    if(blocked)tell('no_promise')
+    tell(c.misses===1?'redirect':'example')
   }
+  if(u.injection(s)||u.guard(s)||u.offTopic(s)){fallback(u.guard(s));return}
   if(c.state==='confirm'&&u.no(s)){clear(c);tell('cancelled');return}
   if(u.deferred(s)){
     clear(c);c.result='defer';tell('defer');offer(c,day);return
@@ -207,8 +230,8 @@ export async function receive(c:Chat,raw:string,tms:Coverage,day=u.today(),model
   if(c.state==='confirm'&&u.yes(s)){
     if(c.action==='payment-mode'){
       // Older chats may contain a proposal generated solely by the model.
-      // Only the immediately preceding customer turn can authorize this offer.
-      const prior=c.events.slice(0,-1).findLast(e=>e.by==='customer')
+      // Keep the originating request across informational follow-ups.
+      const prior=c.paymentRequest===undefined?c.events.slice(0,-1).findLast(e=>e.by==='customer'):c.events[c.paymentRequest]
       const choice=u.paymentChoice(prior?.text||'')
       if(choice!=='prepaid'){
         clear(c)
@@ -230,12 +253,32 @@ export async function receive(c:Chat,raw:string,tms:Coverage,day=u.today(),model
     }
     commit(c);return
   }
-  if(u.yes(s)){tell('redirect');return}
-  const date=u.parseDate(s,day)
+  if(u.yes(s)||filler(s)){fallback();return}
+  let date=u.parseDate(s,day)??referencedDate(s,c.offeredDates)
   let slot=u.slot(s)
   const rejectedSlot=!slot&&u.mentionsSlot(s)
   const payment=u.paymentChoice(s)
   const pref=payment==='cod'?'cod':u.preference(s)
+  const query=question(s,guess)
+  const hasAddress=u.address(s)
+  const multi=jointRequest(s)&&[hasAddress,!!(date||slot),payment==='prepaid'||u.refusal(s)].filter(Boolean).length>1
+  if(multi&&!pref){clear(c);c.misses=0;tell('clarify');return}
+  if(!pref&&!date&&!slot&&query){
+    c.misses=0
+    if(query==='purpose'){
+      tell('purpose')
+      if(c.state==='confirm')event(c,'agent',describe(c)+' — '+say('confirm',c.lang))
+      else if(c.action==='address')addressReady(c)
+      else if(c.draft.date)tell('onlySlot')
+      else if(c.draft.slot)tell('onlyDate')
+      else tell('clarify')
+      return
+    }
+    if(query==='methods'||query==='clarify'){clear(c);tell(query);return}
+    if(query==='window'){clear(c);c.action='reattempt';offer(c,day);return}
+  }
+  const next=query==='next'&&!pref&&!date
+  if(next)date=u.dates(day).find(d=>d>day)
   const addressContext=c.action==='address'||(c.n.reason_code==='ADDRESS_ISSUE'&&!c.action)
   const previous=c.action==='address'?{...c.draft}:{}
   // A customer can supply a city after seeing the directory suggestion.
@@ -250,32 +293,27 @@ export async function receive(c:Chat,raw:string,tms:Coverage,day=u.today(),model
     (u.address(s)&&!(date&&slot&&!/\d{6}/.test(s)))||fragment||(c.n.reason_code==='ADDRESS_ISSUE'&&!date&&/\d/.test(s))?'address':
     date||slot||u.retryRequest(s)||reopening?'reattempt':undefined
   if(!target&&payment!=='declinedCash'){
-    const guess=await model(s)
-    if(guess?.intent==='reschedule'){
-      target='reattempt'
-      if(guess.slot!=='unknown')slot=guess.slot
-    }else if(guess?.intent==='refuse')target='rto'
-    else if(guess?.intent==='address'||(c.state==='open'&&c.action==='address'))target='address'
+    // A suggestion can ask for missing information, never populate a
+    // writeable field or propose a return based on a prediction alone.
+    if(guess?.paymentPreference==='cash'&&/pay|money|paise|पैसे|பணம்/.test(s)){tell('methods');return}
+    if(guess?.intent==='refusal'||guess?.negatedItems.length){fallback();return}
+    if((guess?.intent==='reschedule'||guess?.dateExpression==='vague')&&/deliver|time|slot|date|दिन|நாள்/.test(s))target='reattempt'
+    else if(c.state==='open'&&c.action==='address')target='address'
   }
-  if(!target){
-    clear(c);c.result='redirect'
-    if(++c.misses>=3)handoff(c)
-    else tell('redirect')
-    return
-  }
+  if(!target){fallback();return}
   if(!p.actions.includes(target)){handoff(c);return}
   c.misses=0
   if(target!==c.action)clear(c)
   c.action=target;c.state='open'
   if(target==='reattempt'){
     if(pref)tell(pref)
-    if(date)c.draft.date=date
+    if(date){c.draft.date=date;c.offeredDates=[date]}
     if(rejectedSlot)delete c.draft.slot
     if(slot)c.draft.slot=slot
     c.draft.note='Customer confirmed'
     if(!u.dates(day).includes(c.draft.date)||!c.draft.slot){
       if(u.dates(day).includes(c.draft.date)){
-        event(c,'agent',display(c.draft.date,c.lang)+' · '+say('onlySlot',c.lang))
+        event(c,'agent',(next?say('next',c.lang)+' ':'')+display(c.draft.date,c.lang)+' · '+say('onlySlot',c.lang))
       }else{
         offer(c,day)
       }
@@ -306,7 +344,10 @@ export async function receive(c:Chat,raw:string,tms:Coverage,day=u.today(),model
     if(!addressReady(c))return
   }
   if(target==='rto')c.draft={reason:'Customer confirmed refusal'}
-  if(target==='payment-mode')c.draft={mode:'prepaid'}
+  if(target==='payment-mode'){
+    c.draft={mode:'prepaid'}
+    c.paymentRequest=c.events.findLastIndex(e=>e.by==='customer')
+  }
   c.state='confirm'
   event(c,'agent',describe(c)+' — '+say('confirm',c.lang))
 }

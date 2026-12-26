@@ -41,10 +41,22 @@ const copy={
   link:['Payment link requested. Payment is pending.','Payment link manga liya. Payment baaki hai.','भुगतान लिंक मांगा गया है। भुगतान बाकी है।','கட்டண இணைப்பு கோரப்பட்டது. பணம் இன்னும் செலுத்தப்படவில்லை.'],
   check:['Our team is checking this.','Team check kar rahi hai.','हमारी टीम जाँच कर रही है।','எங்கள் குழு சரிபார்க்கிறது.'],
   bye:['We’ll end the chat here. Thank you.','Chat yahin band karte hain. Dhanyavaad.','बातचीत यहीं समाप्त करते हैं। धन्यवाद।','உரையாடலை இங்கே முடிக்கிறோம். நன்றி.'],
+  purpose:['This is to arrange another delivery of your parcel after a missed attempt.','Parcel ki dobara delivery tay karne ke liye pooch rahe hain.','आपका पार्सल दोबारा पहुँचाने के लिए पूछ रहे हैं।','உங்கள் பார்சலை மீண்டும் வழங்க நேரத்தை முடிவு செய்யவே கேட்கிறோம்.'],
+  methods:['You can pay cash on delivery or request an online payment link. Which do you prefer?','Delivery par cash ya online payment link, kya chahiye?','डिलीवरी पर नकद या ऑनलाइन भुगतान लिंक में से क्या चाहेंगे?','டெலிவரியில் பணமாக அல்லது ஆன்லைன் இணைப்பு மூலம் செலுத்தலாம். எது வேண்டும்?'],
+  clarify:['Which should we do first? Choose a delivery time, change the address or discuss payment.','Pehle kya karna hai? Delivery ka time, pata ya payment chunein.','पहले क्या करें? डिलीवरी का समय, पता या भुगतान चुनें।','முதலில் எது வேண்டும்? நேரம், முகவரி அல்லது கட்டணத்தைத் தேர்ந்தெடுங்கள்.'],
+  example:['For example, try “tomorrow morning”, “change address” or “pay cash”.','Jaise “kal subah”, “pata badlo” ya “cash dunga” bolein.','जैसे “कल सुबह”, “पता बदलें” या “नकद दूँगा” लिखें।','“நாளை காலை”, “முகவரி மாற்றம்” அல்லது “பணமாக” என்று எழுதலாம்.'],
+  retry:['Please check these details.','Ye details dekh lein ji.','कृपया ये जानकारी जाँचें।','இந்த விவரங்களைச் சரிபார்க்கவும்.'],
+  next:['The next available delivery date is','Agli delivery ki tareekh hai','अगली उपलब्ध डिलीवरी की तारीख है','அடுத்த டெலிவரிக்கு கிடைக்கும் தேதி'],
   redirect:['I can help with delivery time, address or online payment.','Delivery time, pata ya online payment mein madad kar sakte hain.','डिलीवरी समय, पता या ऑनलाइन भुगतान में मदद कर सकते हैं।','டெலிவரி நேரம், முகவரி அல்லது ஆன்லைன் கட்டணத்தில் உதவலாம்.'],
   no_promise:['I can’t offer that.','Yeh offer nahi kar sakte.','यह सुविधा नहीं दे सकते।','அதை வழங்க முடியாது.'],
   reminder:['Still need help with your parcel?','Parcel ke liye abhi bhi madad chahiye?','पार्सल के लिए अभी भी मदद चाहिए?','பார்சலுக்கு இன்னும் உதவி தேவையா?']
 }
 export function say(k:string,l:Lang){
   return (Object.hasOwn(copy,k)?copy[k as keyof typeof copy]:copy.redirect)[langs.indexOf(l)]
+}
+
+// Reconstruct agent history from approved template segments only. In particular,
+// do not forward the brand, contact information or an address echoed in a summary.
+export function maskedQuestion(text:string){
+  return Object.values(copy).flat().filter(template=>text.includes(template)).sort((a,b)=>text.indexOf(a)-text.indexOf(b)).join(' ').slice(0,300)
 }
