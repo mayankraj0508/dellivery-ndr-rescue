@@ -1,4 +1,4 @@
-import {slot} from './intent.ts'
+import {slot,prepaid} from './intent.ts'
 import {z} from 'zod'
 export const langs=['en','hinglish','hi','ta'] as const
 export type Lang=typeof langs[number]
@@ -26,7 +26,7 @@ export function language(s:string,prev:Lang):Lang{
   if(/\b(please|cash|dont|yes|tomorrow|today|want|my|never|stop|confirm|deliver|wrong|send|refuse|i|would|can|change|address|order)\b/.test(s))return 'en'
   return prev
 }
-export {stop,slot,mentionsSlot,slotCorrection,preference} from './intent.ts'
+export {stop,slot,prepaid,paymentChoice,mentionsSlot,slotCorrection,preference} from './intent.ts'
 export const yes=(s:string)=>/^(?:yes|yep|yeah|ok(?:ay)?|sure|confirm(?:ed)?|correct|go ahead|do it|please proceed|haan?|han|ji|theek|sahi|bilkul|हां|हाँ|जी|ठीक|सही|कर दो|आमாம்|ஆம்|ஆமாம்|சரி|உறுதி|👍)(?:[\s,.!।]*(?:yes|correct|right|please|do it|go ahead|that works|confirmed|confirm|karo|kar do|kr do|kar dijiye|ji|hai|sahi|theek|bilkul|ठीक|है|सही|जी|कर दो|कर दीजिए|சரி|செய்யுங்கள்|உறுதி|பண்ணுங்க))*[\s,!.।👍]*$/iu.test(s)
 export const no=(s:string)=>/^(no|nope|nah[iy]?n?|nhi|नहीं|नही|இல்லை|வேண்டாம்|cancel that|change it)[\s!.।]*$/i.test(s)
 export const guard=(s:string)=>/refund|discount|cashback|free (delivery|shipping)|छूट|रिफंड|पैसे वापस|मुफ्त|தள்ளுபடி|திருப்பித் தர|இலவச|% off|paise wapas/i.test(s)
@@ -36,7 +36,6 @@ const severe=(s:string)=>/fuck|bastard|chuti|go to hell|kill you|मार ड�
 export const abusive=(s:string)=>severe(s)||mild(s)
 const mild=(s:string)=>/useless|pagal|பயனற்ற|தொல்லை|idiot|stupid|pathetic|hopeless|terrible|worst|bekaar|bekar|bakwas|बकवास|बेकार|மோசமான|வேலைக்காகாத|fuck|bastard|shut up|bloody|bakwaas|bewakoof|chuti|saale|गधा|बेवकूफ|बकवास|भाग जाओ|முட்டாள்|போடா|மடைய/i.test(s)
 export const refusal=(s:string)=>/never (placed|ordered)|(?:didn.t|did not|not|don.t|do not|won.t) (?:place|order|want|accept|need|take)|refus|return (?:it|to|this)|send (?:it )?back|cancel (?:it|my|the|order)|not mine|nahi[n]? (?:chahiye|kiya|mang|lena|lung)|(?:kiya|chahiye|order|mera|mangaya) (?:hi )?n[a]?hi|wap[ai]s|वापस|नहीं (?:चाहिए|किया|मंगाया|लूंगा)|नही चाहिए|रद्द|வேண்டாம்|செய்யவில்லை|போடவில்லை|திருப்பி|ரத்து|ஆர்டர் பண்ணல/i.test(s)
-export const prepaid=(s:string)=>/pre.?paid|online|pay\b.*\blink|link\b.*\bpay|send.*link|payment link|pay (?:now|by|via)|upi|ऑनलाइन|ऑन लाइन|ऑनलाईन|लिंक|प्रीपेड|ஆன்லை[னண]|முன்பணம்|லிங்க்|இணைப்பு/i.test(s)
 export const address=(s:string)=>/address|pin\s*code|landmark|flat|house|pata|पता|पिन|मकान|முகவரி|பின்.?கோடு|அடையாளம்|\b\d{6}\b/i.test(s)
 export const offTopic=(s:string)=>/weather|cricket|score|\bmatch\b|मैच|மேட்ச்|मौसम|क्रिकेट|வானிலை|போட்டி|mausam|news|politics|joke|capital of/.test(s)
 export const retryRequest=(s:string)=>/reschedule|retry|deliver again|दोबारा|மீண்டும்/.test(s)
@@ -91,6 +90,7 @@ export async function understand(s:string,timeout=3500){
     usage.output+=(data.usageMetadata?.candidatesTokenCount||0)+(data.usageMetadata?.thoughtsTokenCount||0)
     const value=JSON.parse(data.candidates[0].content.parts.at(-1).text)
     const parsed=schema.parse(value)
+    if(!cache.size)console.info('Gemini returned a valid classification')
     if(cache.size>=512)cache.clear()
     cache.set(id,parsed)
     return parsed

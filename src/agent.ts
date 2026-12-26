@@ -205,6 +205,18 @@ export async function receive(c:Chat,raw:string,tms:Coverage,day=u.today(),model
     return
   }
   if(c.state==='confirm'&&u.yes(s)){
+    if(c.action==='payment-mode'){
+      // Older chats may contain a proposal generated solely by the model.
+      // Only the immediately preceding customer turn can authorize this offer.
+      const prior=c.events.slice(0,-1).findLast(e=>e.by==='customer')
+      const choice=u.paymentChoice(prior?.text||'')
+      if(choice!=='prepaid'){
+        clear(c)
+        if(choice!=='cod'){tell('cancelled');return}
+        if(!p.actions.includes('reattempt')){handoff(c);return}
+        c.action='reattempt';tell('cod');offer(c,day);return
+      }
+    }
     if(c.action==='reattempt'&&!u.dates(day).includes(c.draft.date)){
       c.state='open';offer(c,day);return
     }
@@ -222,21 +234,29 @@ export async function receive(c:Chat,raw:string,tms:Coverage,day=u.today(),model
   const date=u.parseDate(s,day)
   let slot=u.slot(s)
   const rejectedSlot=!slot&&u.mentionsSlot(s)
-  const pref=u.preference(s)
+  const payment=u.paymentChoice(s)
+  const pref=payment==='cod'?'cod':u.preference(s)
   const addressContext=c.action==='address'||(c.n.reason_code==='ADDRESS_ISSUE'&&!c.action)
   const previous=c.action==='address'?{...c.draft}:{}
   // A customer can supply a city after seeing the directory suggestion.
   if(c.expectedCity||fromLookup(c)&&previous.landmark)delete previous.city
   const parts=addressParts(raw,previous)
   const fragment=addressContext&&Object.keys(parts).length>0&&!date&&!slot&&!u.retryRequest(s)
-  const guess=pref||reopening||date||slot||rejectedSlot||fragment?undefined:await model(s)
-  if(!slot&&guess&&guess.slot!=='unknown'&&guess.intent==='reschedule')slot=guess.slot
-  const target:Action|undefined=pref||rejectedSlot||u.slotCorrection(s)?'reattempt':
-    u.refusal(s)||guess?.intent==='refuse'?'rto':
-    (u.prepaid(s)||guess?.intent==='prepaid')&&!/not (?:prepaid|online)|no online|online nahi/.test(s)?'payment-mode':
-    (u.address(s)&&!(date&&slot&&!/\d{6}/.test(s)))||fragment||guess?.intent==='address'||(c.n.reason_code==='ADDRESS_ISSUE'&&!date&&/\d/.test(s))?'address':
-    date||slot||guess?.intent==='reschedule'||u.retryRequest(s)||reopening?'reattempt':
-    c.state==='open'&&c.action==='address'?'address':undefined
+  // Resolve explicit instructions before consulting the model. A prediction
+  // alone can never propose a payment link, even during prepaid confirmation.
+  let target:Action|undefined=pref||rejectedSlot||u.slotCorrection(s)?'reattempt':
+    payment==='prepaid'?'payment-mode':
+    payment!=='declinedCash'&&u.refusal(s)?'rto':
+    (u.address(s)&&!(date&&slot&&!/\d{6}/.test(s)))||fragment||(c.n.reason_code==='ADDRESS_ISSUE'&&!date&&/\d/.test(s))?'address':
+    date||slot||u.retryRequest(s)||reopening?'reattempt':undefined
+  if(!target&&payment!=='declinedCash'){
+    const guess=await model(s)
+    if(guess?.intent==='reschedule'){
+      target='reattempt'
+      if(guess.slot!=='unknown')slot=guess.slot
+    }else if(guess?.intent==='refuse')target='rto'
+    else if(guess?.intent==='address'||(c.state==='open'&&c.action==='address'))target='address'
+  }
   if(!target){
     clear(c);c.result='redirect'
     if(++c.misses>=3)handoff(c)

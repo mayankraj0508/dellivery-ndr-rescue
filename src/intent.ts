@@ -8,12 +8,20 @@ const hindiContact=/(?:मैसेज|संदेश|सन्देश|कॉ
 const tamilContact=/(?:செய்தி|தொடர்பு|கால்(?=\s)|மெசேஜ்|அழைப்ப)[^,.!?]{0,22}(?:நிறுத்த|வேண்டா|அனுப்பாத|செய்யாத|பண்ணாத|கொள்ளாத)|அழைக்காத|அழைக்க\s+வேண்டா/
 const returnWords=/\b(?:return\w*|cancel\w*|wap[ai]s|rto|send\b[^,.]*\bback)\b|वापस|रद्द|कैंसल|ரத்து|திருப்பி/i
 const negative=/\b(?:no|not|never|don'?t|won'?t|wouldn'?t|can'?t|cannot|without|mat|nahi[n]?|nhi|na|avoid|skip|refuse|decline|stop)\b|नहीं|नही|मत|(?:^|\s)न (?:कर|भेज|बदल)|வேண்டா|இல்லை|அனுப்பாத|செய்யாத|மாற்றாத|மாட்டேன்|விருப்பமில்லை/i
-const payment=/\b(?:online|upi|prepaid|pre-paid|link|card|digitally)\b|ऑनलाइन|ऑन लाइन|यूपीआई|लिंक|प्रीपेड|ஆன்லை[னண]|லிங்க்|இணைப்பு|முன்பணம்/i
-const cash=/\b(?:cash|cod|nakad|pay (?:at|on) (?:the )?(?:door|arrival|delivery))\b|नकद|कैश|பணமாக|ரொக்கம்/i
+const cash=/\b(?:cash|cod|nakad|nagad|pay(?:ment)? (?:(?:at|on|upon) (?:the )?(?:door|arrival|delivery)|when (?:it|the parcel|the order) (?:arrives|comes))|delivery (?:pe|par) (?:paisa|paise|pay))\b|नक़?द|नगद|कैश|सी\s*ओ\s*डी|डिलीवरी (?:पर|के समय) (?:पैसे|भुगतान)|பணமாக|ரொக்க|கேஷ்|சி\s*ஓ\s*டி|(?:டெலிவரி(?:யில்|யின்போது)?|வரும்போது|வந்ததும்)\s*பணம்/i
+const online=/\bonline\b|ऑनलाइन|ऑन लाइन|ऑनलाईन|ஆன்லை[னண]/i
+const paymentWords=/\b(?:pay(?:ing|ment|ments)?|paid|paisa|paise|bharna|karna|kar do)\b|भुगतान|पेमेंट|भर|पैसे|செலுத்த|பணம்|கட்டண/i
+const digitalMethod=/\b(?:upi|pre-?paid|prepay|card)\b|यूपीआई|कार्ड|प्रीपेड|யுபிஐ|கார்ட|அட்டை|முன்பணம்/i
+const link=/\blink\b|लिंक|லிங்க்|இணைப்பு/i
+// "Online" availability and a tracking link are not payment requests.
+function requestsDigitalPayment(s:string){
+  return digitalMethod.test(s)||/^(?:online|ऑनलाइन|ஆன்லைன்)[.!?]*$/i.test(s)||
+    (online.test(s)||link.test(s))&&paymentWords.test(s)
+}
 const location=/\b(?:address|pata|location)\b|पता|पते|முகவரி/i
 const change=/\b(?:chang\w*|updat\w*|edit\w*|modif\w*|badal\w*|correction)\b|बदल|चेंज|மாற்ற/i
 const current=/\b(?:same|existing|current|old|original|keep|purana|purane|wahi|unchanged|sahi)\b|पुरान|वही|यही|पहले वाला|सही है|பழைய|அதே|இருக்கட்டும்/i
-const clauses=(s:string)=>s.toLowerCase().replaceAll('’',"'").split(/[.,!?;।\n]+|\b(?:but|instead of|lekin)\b|लेकिन|ஆனால்/).map(x=>x.trim()).filter(Boolean)
+const clauses=(s:string)=>s.toLowerCase().replaceAll('’',"'").split(/[.,!?;।\n]+|\b(?:but|lekin)\b|लेकिन|ஆனால்/).map(x=>x.trim()).filter(Boolean)
 
 export function stop(s:string){
   return clauses(s).some(part=>{
@@ -26,15 +34,47 @@ export function stop(s:string){
   })
 }
 
-export type Preference='keep'|'cod'|'same'
-export function preference(s:string):Preference|undefined{
-  let result:Preference|undefined
+function mentionsDigital(s:string){
+  return digitalMethod.test(s)||online.test(s)||link.test(s)
+}
+
+// Determine which method the negative belongs to. English often places it
+// before the method, while Hindi and Tamil commonly place it afterwards.
+function choosesCash(part:string,match:RegExpExecArray){
+  const before=part.slice(0,match.index)
+  const after=part.slice(match.index+match[0].length)
+  if(/\b(?:instead of|rather than|over)\s*$/.test(before))return false
+  if(/\b(?:was|had|tha|yesterday|not ready)\b|नहीं था/.test(part))return false
+  if(!mentionsDigital(before)&&/(?:\b(?:no|not|without|never|don'?t|can'?t|cannot|didn'?t|won'?t)\b|नहीं|இல்லை)/.test(before))return false
+  if(/^\s*(?:is |was |hai |mere paas )?(?:nahin?\b|nhi\b|नहीं|இல்லை|வேண்டாம்)/.test(after))return false
+  return !/^\s*(?:is )?not\b/.test(after)||mentionsDigital(after)
+}
+
+export function paymentChoice(s:string):'cod'|'prepaid'|'declinedCash'|undefined{
+  const normalized=s.normalize('NFC').trim().toLowerCase().replace(/\bc[.\s-]+o[.\s-]+d\b/gi,'cod')
+  let declinedCash=false
+  for(const clause of clauses(normalized)){
+    // A response particle before a new request rejects the previous proposal.
+    // Keep negation attached to a method ("no cash", "cash nahi hai").
+    const part=clause.replace(/^(?:no|nope|nahin?|nhi|नहीं|नही|இல்லை)\s+(?=i\b|we\b|please\b|just\b|keep\b|let me\b|main\b|mai\b|mujhe\b|mera\b|मैं|मुझे|हम|எனக்கு|நான்)/,'')
+    const match=cash.exec(part)
+    if(match){
+      if(choosesCash(part,match))return 'cod'
+      declinedCash=true
+    }else if(negative.test(part)&&mentionsDigital(part))return 'cod'
+  }
+  if(requestsDigitalPayment(normalized))return 'prepaid'
+  if(declinedCash)return 'declinedCash'
+}
+
+export const prepaid=(s:string)=>paymentChoice(s)==='prepaid'
+
+export function preference(s:string){
+  let result:'keep'|'same'|undefined
   for(const part of clauses(s)){
     const negated=negative.test(part)
     if(returnWords.test(part)&&negated&&!/\b(?:never ordered|did not order|don'?t want (?:it|the parcel))\b/.test(part))result='keep'
     if(location.test(part)&&((change.test(part)&&negated)||(!change.test(part)&&current.test(part)&&!negated)))result='same'
-    if(payment.test(part)&&negated&&!/\b(?:no cash|cash nahi|don'?t have cash)\b/.test(part))result='cod'
-    if(cash.test(part)&&!negated&&!payment.test(part)&&!/\b(?:not ready|was|had|tha|nahi)\b|नहीं था/.test(part))result='cod'
   }
   return result
 }
