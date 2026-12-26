@@ -56,7 +56,8 @@ test('kal asks only for slot and a correction replaces both fields',async()=>{
  await send(c,'nahi, parso subah')
  assert.equal(c.draft.date,'2026-12-26');assert.equal(c.draft.slot,'morning')
  await send(c,'haan','2026-12-28')
- assert(!c.plan);assert.doesNotMatch(c.events.at(-1)!.text,/2026-/)
+ assert(!c.plan);assert.doesNotMatch(c.events.at(-1)!.text,/2026-|dopahar/)
+ assert.equal(c.draft.slot,'morning');assert.equal(c.state,'open')
 })
 test('first insult closes politely and discards the old proposal',async()=>{
  for(const insult of ['saale','idiot','fuck you','बेवकूफ','முட்டாள்']){

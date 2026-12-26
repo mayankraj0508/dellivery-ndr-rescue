@@ -93,3 +93,18 @@ test('contact preferences are scoped to actual requests to stop communication',(
  for(const text of ['my phone was off','phone band tha','फ़ोन बंद था','please do not stop calling','कॉल बंद मत करो','காலை வேண்டாம்','message me, do not return my order','please call me and do not cancel','do not send my parcel back','எனக்கு தகவல் சொல்லுங்கள், பார்சலை ரத்து செய்யாதீர்கள்'])assert(!stop(text),text)
  for(const text of ['please stop sending me messages','do not send any more texts','call karna band kijiye','संदेश भेजना बंद कीजिए','என்னை தொடர்பு கொள்ள வேண்டாம்'])assert(stop(text),text)
 })
+test('past reports about contact and negated opt-outs do not mute anyone',()=>{
+ for(const text of ['No call received today','no message arrived','I got no calls','do not stop sending notifications','कॉल बंद नहीं करना','செய்தி அனுப்புவதை நிறுத்த வேண்டாம்','call mat bhoolna'])assert(!stop(text),text)
+ for(const text of ['stop contacting me','please unsubscribe me','ab phone mat karna','सन्देश न भेजें','कृपया कॉल करना बंद करें','கால் பண்ணாதீங்க'])assert(stop(text),text)
+})
+test('a rejected slot cannot persist into a newly dated confirmation',async()=>{
+ for(const text of ['Monday but not evening','Monday shaam nahi','सोमवार शाम नहीं','திங்கள் மாலை வேண்டாம்']){
+  const c=fresh()
+  await turn(c,'kal shaam')
+  await turn(c,text)
+  assert.equal(c.state,'open',text)
+  assert.equal(c.action,'reattempt',text)
+  assert.equal(c.draft.date,'2026-12-28',text);assert(!c.draft.slot)
+  await turn(c,'yes');assert(!c.plan)
+ }
+})

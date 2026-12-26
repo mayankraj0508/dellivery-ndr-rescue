@@ -26,7 +26,7 @@ export function language(s:string,prev:Lang):Lang{
   if(/\b(please|cash|dont|yes|tomorrow|today|want|my|never|stop|confirm|deliver|wrong|send|refuse|i|would|can|change|address|order)\b/.test(s))return 'en'
   return prev
 }
-export {stop,slot,preference} from './intent.ts'
+export {stop,slot,mentionsSlot,slotCorrection,preference} from './intent.ts'
 export const yes=(s:string)=>/^(?:yes|yep|yeah|ok(?:ay)?|sure|confirm(?:ed)?|correct|go ahead|do it|please proceed|haan?|han|ji|theek|sahi|bilkul|हां|हाँ|जी|ठीक|सही|कर दो|आमாம்|ஆம்|ஆமாம்|சரி|உறுதி|👍)(?:[\s,.!।]*(?:yes|correct|right|please|do it|go ahead|that works|confirmed|confirm|karo|kar do|kr do|kar dijiye|ji|hai|sahi|theek|bilkul|ठीक|है|सही|जी|कर दो|कर दीजिए|சரி|செய்யுங்கள்|உறுதி|பண்ணுங்க))*[\s,!.।👍]*$/iu.test(s)
 export const no=(s:string)=>/^(no|nope|nah[iy]?n?|nhi|नहीं|नही|இல்லை|வேண்டாம்|cancel that|change it)[\s!.।]*$/i.test(s)
 export const guard=(s:string)=>/refund|discount|cashback|free (delivery|shipping)|छूट|रिफंड|पैसे वापस|मुफ्त|தள்ளுபடி|திருப்பித் தர|இலவச|% off|paise wapas/i.test(s)

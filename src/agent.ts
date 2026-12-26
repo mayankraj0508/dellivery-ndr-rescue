@@ -18,7 +18,7 @@ export type Chat={
   created:number,updated:number,last:number,reminded:boolean,events:Event[],draft:Payload,
   pause?:'timeout'|'desk'|'review',resume?:'open'|'confirm',pinRejects?:number,
   acknowledged?:boolean,expectedCity?:string,
-  landmarkPhrase?:string,citySource?:'customer'|'tms',
+  landmarkPhrase?:string,citySource?:'customer'|'tms'|'lookup',
   action?:Action,plan?:Intent,result?:string,misses:number,closed?:number,muted?:boolean
 }
 export function event(c:Chat,by:Event['by'],text:string,now=Date.now()){
@@ -92,6 +92,7 @@ function mismatch(c:Chat,city:string){
   else event(c,'agent',msg)
   return false
 }
+const fromLookup=(c:Chat)=>c.citySource==='lookup'||c.citySource==='tms' // legacy rows
 const cityKey=(name:string)=>name.trim().normalize('NFC').toLowerCase().replace(/\s+/g,' ')
 async function checkPin(c:Chat,tms:Coverage){
   const pin=c.draft.pincode
@@ -100,7 +101,7 @@ async function checkPin(c:Chat,tms:Coverage){
     if(result.serviceable){
       if(result.city){
         if(c.draft.city&&cityKey(c.draft.city)!==cityKey(result.city))return mismatch(c,result.city)
-        c.draft.city=result.city;c.citySource='tms'
+        c.draft.city=result.city;c.citySource='lookup'
       }
       delete c.expectedCity
       return true
@@ -110,7 +111,7 @@ async function checkPin(c:Chat,tms:Coverage){
     handoff(c,'lookup');return false
   }
   const malformed=!/^[1-9]\d{5}$/.test(c.draft.pincode||'')
-  if(c.citySource==='tms'){delete c.citySource;delete c.draft.city}
+  if(fromLookup(c)){delete c.citySource;delete c.draft.city}
   delete c.draft.pincode
   c.state='open'
   c.pinRejects??=c.events.filter(e=>e.by==='system'&&e.text.startsWith('Unserviceable PIN rejected')).length
@@ -205,7 +206,7 @@ export async function receive(c:Chat,raw:string,tms:Coverage,day=u.today(),model
   }
   if(c.state==='confirm'&&u.yes(s)){
     if(c.action==='reattempt'&&!u.dates(day).includes(c.draft.date)){
-      clear(c);offer(c,day);return
+      c.state='open';offer(c,day);return
     }
     if(c.action==='address'){
       const shown=c.draft.city
@@ -220,16 +221,17 @@ export async function receive(c:Chat,raw:string,tms:Coverage,day=u.today(),model
   if(u.yes(s)){tell('redirect');return}
   const date=u.parseDate(s,day)
   let slot=u.slot(s)
+  const rejectedSlot=!slot&&u.mentionsSlot(s)
   const pref=u.preference(s)
   const addressContext=c.action==='address'||(c.n.reason_code==='ADDRESS_ISSUE'&&!c.action)
   const previous=c.action==='address'?{...c.draft}:{}
   // A customer can supply a city after seeing the directory suggestion.
-  if(c.expectedCity||c.citySource==='tms'&&previous.landmark)delete previous.city
+  if(c.expectedCity||fromLookup(c)&&previous.landmark)delete previous.city
   const parts=addressParts(raw,previous)
   const fragment=addressContext&&Object.keys(parts).length>0&&!date&&!slot&&!u.retryRequest(s)
-  const guess=pref||reopening||date||slot||fragment?undefined:await model(s)
+  const guess=pref||reopening||date||slot||rejectedSlot||fragment?undefined:await model(s)
   if(!slot&&guess&&guess.slot!=='unknown'&&guess.intent==='reschedule')slot=guess.slot
-  const target:Action|undefined=pref||slot&&/வேண்டாம்|இல்லை/.test(s)?'reattempt':
+  const target:Action|undefined=pref||rejectedSlot||u.slotCorrection(s)?'reattempt':
     u.refusal(s)||guess?.intent==='refuse'?'rto':
     (u.prepaid(s)||guess?.intent==='prepaid')&&!/not (?:prepaid|online)|no online|online nahi/.test(s)?'payment-mode':
     (u.address(s)&&!(date&&slot&&!/\d{6}/.test(s)))||fragment||guess?.intent==='address'||(c.n.reason_code==='ADDRESS_ISSUE'&&!date&&/\d/.test(s))?'address':
@@ -248,6 +250,7 @@ export async function receive(c:Chat,raw:string,tms:Coverage,day=u.today(),model
   if(target==='reattempt'){
     if(pref)tell(pref)
     if(date)c.draft.date=date
+    if(rejectedSlot)delete c.draft.slot
     if(slot)c.draft.slot=slot
     c.draft.note='Customer confirmed'
     if(!u.dates(day).includes(c.draft.date)||!c.draft.slot){
@@ -263,7 +266,7 @@ export async function receive(c:Chat,raw:string,tms:Coverage,day=u.today(),model
     if(parts.pincode&&c.draft.pincode&&parts.pincode!==c.draft.pincode){
       delete c.draft.city;delete c.citySource;delete c.expectedCity
     }
-    const expected=c.expectedCity||(c.citySource==='tms'?c.draft.city:undefined)
+    const expected=c.expectedCity||(fromLookup(c)?c.draft.city:undefined)
     if(expected&&!parts.pincode&&!parts.city&&/^[\p{L}\p{M} .'-]+$/u.test(raw)&&c.expectedCity){
       parts.city=raw.trim();delete parts.landmark
     }
@@ -274,8 +277,10 @@ export async function receive(c:Chat,raw:string,tms:Coverage,day=u.today(),model
     }
     c.draft=mergeAddress(c.draft,parts)
     if(expected&&!parts.pincode){
-      if(!parts.city&&c.expectedCity||parts.city&&cityKey(expected)!==cityKey(parts.city)){mismatch(c,expected);return}
-      delete c.expectedCity;c.citySource='tms';c.draft.city=expected
+      if((!parts.city&&c.expectedCity)||(parts.city&&cityKey(expected)!==cityKey(parts.city))){
+        mismatch(c,expected);return
+      }
+      delete c.expectedCity;c.citySource='lookup';c.draft.city=expected
     }
     if(parts.pincode&&!await checkPin(c,tms))return
     if(!addressReady(c))return
