@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
-import {start,receive,type Chat} from '../src/agent.ts'
-import {Tms} from '../src/tms.ts'
+import {addressPayload,start,receive,type Chat} from '../src/agent.ts'
+
 import type {Lang} from '../src/understand.ts'
 
 function chat(lang:Lang='en'){
@@ -10,9 +10,7 @@ function chat(lang:Lang='en'){
     reason_code:'ADDRESS_ISSUE',brand:'Store',address:{city:'Mumbai'},customer:{preferred_language:lang}},'','',true)
 }
 function api(city?:()=>string|undefined){
-  return new Tms(randomUUID(),async url=>Response.json({
-    pincode:String(url).split('/').at(-1),valid:true,serviceable:true,city:city?.()
-  }))
+  return {serves:async()=>true,lookupPin:async()=>({serviceable:true,city:city?.()})}
 }
 
 async function turn(c:Chat,text:string,tms=api()){
@@ -22,7 +20,8 @@ async function turn(c:Chat,text:string,tms=api()){
 test('PIN lookup city takes priority and near survives into the confirmed payload',async()=>{
   const c=chat(),tms=api(()=>'Delhi')
   const reply=await turn(c,'42 Lake Road, near Library, Mumbai, 110033',tms)
-  assert.match(reply,/42 Lake Road, near Library, Delhi, 110033/)
+  assert.match(reply,/Delhi.*PIN/);assert.equal(c.state,'open')
+  assert.match(await turn(c,'Delhi',tms),/42 Lake Road, near Library, Delhi, 110033/)
   await turn(c,'yes',tms)
   assert.deepEqual(c.plan?.body,{line1:'42 Lake Road',landmark:'near Library',city:'Delhi',pincode:'110033'})
 })
@@ -49,7 +48,7 @@ test('all 24 orders of independent parts converge to the same proposal',async()=
   for(const parts of permute(['Delhi','near City Library','42 Model Road','110033'])){
     const c=chat()
     for(const part of parts)await turn(c,part)
-    assert.deepEqual(c.draft,{city:'Delhi',landmark:'near City Library',line1:'42 Model Road',pincode:'110033'},parts.join(' | '))
+    assert.deepEqual(addressPayload(c),{city:'Delhi',landmark:'near City Library',line1:'42 Model Road',pincode:'110033'},parts.join(' | '))
     assert.equal(c.state,'confirm')
   }
 })
@@ -61,7 +60,8 @@ test('a replacement PIN clears a previous city, and a new TMS city requires reco
   assert(!c.draft.city)
   await turn(c,'city: New Delhi')
   const tms=api(()=>'Delhi')
-  assert.match(await turn(c,'yes',tms),/near Clinic, Delhi, 110033/)
+  assert.match(await turn(c,'yes',tms),/Delhi.*PIN/);assert.equal(Boolean(c.plan),false)
+  assert.match(await turn(c,'Delhi',tms),/near Clinic, Delhi, 110033/)
   assert.equal(c.state,'confirm');assert.equal(Boolean(c.plan),false)
   await turn(c,'yes',tms);assert.equal(c.plan?.body.city,'Delhi')
 })
@@ -92,7 +92,7 @@ for(const [lang,fragment,cityWord] of [['hinglish','pincode 110033','shehar'],['
 test('a comma-separated flat and street remain one line while waiting for the city',async()=>{
   const c=chat()
   await turn(c,'Flat 37, Blue Tower, Sector 8, near the park, 110033')
-  assert.deepEqual(c.draft,{line1:'Flat 37, Blue Tower, Sector 8',landmark:'near the park',pincode:'110033'})
+  assert.deepEqual(addressPayload(c),{line1:'Flat 37, Blue Tower, Sector 8',landmark:'near the park',pincode:'110033'})
   await turn(c,'Delhi')
   assert.equal(c.state,'confirm')
 })
@@ -120,5 +120,5 @@ test('a TMS city is acknowledged without asking for it, and is removed for a dif
   await turn(c,'near the station')
   assert.match(await turn(c,'400013'),/city/i)
   assert(!c.draft.city)
-  assert.equal(c.draft.landmark,'near the station')
+  assert.equal(addressPayload(c).landmark,'near the station')
 })

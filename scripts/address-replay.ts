@@ -12,7 +12,8 @@ for(const line of rows){
   const day='2026-01-06'
   const c=start({awb:'mock',ndr_id:'mock',brand:r.brand,reason_code:r.reason_code,
     attempted_at:day,attempt_no:1,address:{city:r.city},customer:{preferred_language:r.language}},'','',true)
-  const send=(text:string)=>receive(c,text,{serves:async pin=>/^[1-9]\d{5}$/.test(pin)},day,async()=>undefined)
+  const serves=async(pin:string)=>/^[1-9]\d{5}$/.test(pin)
+  const send=(text:string)=>receive(c,text,{serves,lookupPin:async pin=>({serviceable:await serves(pin)})},day,async()=>undefined)
   for(const turn of r.customer_turns)await send(turn)
   assert.equal(c.state,'open')
   assert(!c.draft.city);assert.equal(Boolean(c.plan),false)

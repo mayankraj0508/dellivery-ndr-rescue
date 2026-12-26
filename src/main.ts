@@ -35,18 +35,6 @@ async function boot(){
     task.on('exit',code=>console.log('Model replay exit',code))
   }
   const key=env.TMS_API_KEY!
-  if(env.RENDER){
-    const audit=async()=>{
-      const api=new Tms(key)
-      for await(const c of service.db.find({eval:false,$or:[{muted:true},{state:'human',action:'address',plan:{$exists:true}}]})){
-        const row=await api.request('shipments/'+encodeURIComponent(c.n.awb))
-        console.log('Review check',JSON.stringify({action:c.action,optedOut:row.opted_out===true,
-          ndr:row.status==='NDR',events:row.timeline.map((e:any)=>String(e.event).match(/^[A-Z_]{1,50}$/)?.[0]),
-          matchesCity:row.address?.city===c.draft.city,matchesPin:row.address?.pincode===c.draft.pincode}))
-      }
-    }
-    audit().catch(()=>console.warn('Review check unavailable'))
-  }
   if(env.RENDER_EXTERNAL_URL){
     const url=env.RENDER_EXTERNAL_URL+'/api/events/'+env.WEBHOOK_TOKEN
     const registry=db.db().collection('registry')

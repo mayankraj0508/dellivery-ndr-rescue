@@ -1,3 +1,4 @@
+import {slot} from './intent.ts'
 import {z} from 'zod'
 export const langs=['en','hinglish','hi','ta'] as const
 export type Lang=typeof langs[number]
@@ -21,11 +22,11 @@ export function parseDate(s:string,day=today()){
 export function language(s:string,prev:Lang):Lang{
   if(/[\u0b80-\u0bff]/.test(s))return 'ta'
   if(/[\u0900-\u097f]/.test(s))return 'hi'
-  if(/\bdo[.!?]*$|\b(kal|parso[n]?|haan?|nahi[n]?|karo|kar[no]?|hai|hu|mujhe|mera|nhi|mat|bhej\w*|chahiye|paise|dunga|dungi|paas|band|subah|shaam|baje|de[n]?a|aaj|ji|theek|sahi|krdo|karna|kya|tha|pe)\b/.test(s))return 'hinglish'
-  if(/\b(please|yes|tomorrow|today|want|my|never|stop|confirm|deliver|wrong|send|refuse|i|would|can|change|address|order)\b/.test(s))return 'en'
+  if(/\bdo[.!?]*$|\b(kal|parso[n]?|haan?|nahi[n]?|karo|kar[no]?|hai|hu|mujhe|mera|nhi|mat|bhej\w*|chahiye|wapas|bhejo|karna|nahi|paise|dunga|dungi|paas|band|subah|shaam|baje|de[n]?a|aaj|ji|theek|sahi|krdo|karna|kya|tha|pe)\b/.test(s))return 'hinglish'
+  if(/\b(please|cash|dont|yes|tomorrow|today|want|my|never|stop|confirm|deliver|wrong|send|refuse|i|would|can|change|address|order)\b/.test(s))return 'en'
   return prev
 }
-export const stop=(s:string)=>/\b(stop(?! wasting| being)|unsubscribe|opt[ -]?out|don't (?:message|contact|text|call)|do not (?:message|contact|text|call)|(?:msg|message|sms|call|contact) (?:mat|band)|mat (?:bhej|karo)|band karo)\b|बंद कर|मैसेज मत|संदेश मत|मत भेज|रोक दो|नहीं भेज|நிறுத்த|அனுப்பாத|தொடர்பு கொள்ள வேண்டாம்|செய்தி வேண்டாம்/i.test(s)
+export {stop,slot,preference} from './intent.ts'
 export const yes=(s:string)=>/^(?:yes|yep|yeah|ok(?:ay)?|sure|confirm(?:ed)?|correct|go ahead|do it|please proceed|haan?|han|ji|theek|sahi|bilkul|हां|हाँ|जी|ठीक|सही|कर दो|आमாம்|ஆம்|ஆமாம்|சரி|உறுதி|👍)(?:[\s,.!।]*(?:yes|correct|right|please|do it|go ahead|that works|confirmed|confirm|karo|kar do|kr do|kar dijiye|ji|hai|sahi|theek|bilkul|ठीक|है|सही|जी|कर दो|कर दीजिए|சரி|செய்யுங்கள்|உறுதி|பண்ணுங்க))*[\s,!.।👍]*$/iu.test(s)
 export const no=(s:string)=>/^(no|nope|nah[iy]?n?|nhi|नहीं|नही|இல்லை|வேண்டாம்|cancel that|change it)[\s!.।]*$/i.test(s)
 export const guard=(s:string)=>/refund|discount|cashback|free (delivery|shipping)|छूट|रिफंड|पैसे वापस|मुफ्त|தள்ளுபடி|திருப்பித் தர|இலவச|% off|paise wapas/i.test(s)
@@ -37,11 +38,6 @@ const mild=(s:string)=>/useless|pagal|பயனற்ற|தொல்லை|idio
 export const refusal=(s:string)=>/never (placed|ordered)|(?:didn.t|did not|not|don.t|do not|won.t) (?:place|order|want|accept|need|take)|refus|return (?:it|to|this)|send (?:it )?back|cancel (?:it|my|the|order)|not mine|nahi[n]? (?:chahiye|kiya|mang|lena|lung)|(?:kiya|chahiye|order|mera|mangaya) (?:hi )?n[a]?hi|wap[ai]s|वापस|नहीं (?:चाहिए|किया|मंगाया|लूंगा)|नही चाहिए|रद्द|வேண்டாம்|செய்யவில்லை|போடவில்லை|திருப்பி|ரத்து|ஆர்டர் பண்ணல/i.test(s)
 export const prepaid=(s:string)=>/pre.?paid|online|pay\b.*\blink|link\b.*\bpay|send.*link|payment link|pay (?:now|by|via)|upi|ऑनलाइन|ऑन लाइन|ऑनलाईन|लिंक|प्रीपेड|ஆன்லை[னண]|முன்பணம்|லிங்க்|இணைப்பு/i.test(s)
 export const address=(s:string)=>/address|pin\s*code|landmark|flat|house|pata|पता|पिन|मकान|முகவரி|பின்.?கோடு|அடையாளம்|\b\d{6}\b/i.test(s)
-export function slot(s:string){
-  if(/morning|sub[ah]+|savera|सुबह|सवेरे|காலை|kaalai/.test(s))return 'morning'
-  if(/afternoon|noon|dop[ae]?h?[ae]?r|दोपहर|மதிய|பிற்பகல்|mathiyam/.test(s))return 'afternoon'
-  if(/evening|night|sha+m|शाम|रात|மாலை|சாயங்கால|maalai/.test(s))return 'evening'
-}
 export const offTopic=(s:string)=>/weather|cricket|score|\bmatch\b|मैच|மேட்ச்|मौसम|क्रिकेट|வானிலை|போட்டி|mausam|news|politics|joke|capital of/.test(s)
 export const retryRequest=(s:string)=>/reschedule|retry|deliver again|दोबारा|மீண்டும்/.test(s)
 

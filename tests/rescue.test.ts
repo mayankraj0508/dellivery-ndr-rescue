@@ -5,7 +5,7 @@ import {randomUUID} from 'node:crypto'
 import {Tms,intent,type Ndr} from '../src/tms.ts'
 import {Service} from '../src/service.ts'
 import {appFor} from '../src/http.ts'
-import {start,receive,tick,safe,type Chat} from '../src/agent.ts'
+import {addressPayload,start,receive,tick,safe,type Chat} from '../src/agent.ts'
 import {dates,parseDate,today,redact,stop} from '../src/understand.ts'
 
 const n:Ndr={awb:'fixture',ndr_id:'unique',reason_code:'CUSTOMER_NOT_REACHABLE',attempt_no:1,
@@ -38,7 +38,7 @@ test('one reminder then human, no message on injected instructions',async()=>{
   tick(c,c.last+1800000);tick(c,c.last+1800000);tick(c,c.last+3600000)
   assert.equal(c.state,'human')
   assert.equal(c.events.filter(x=>x.by==='agent').length,3)
-  for(const w of ['STOP','message mat karo','बंद करो','நிறுத்தவும்'])assert(stop(w))
+  for(const w of ['STOP','message mat karo','संदेश बंद करो','நிறுத்தவும்'])assert(stop(w))
 })
 test('rate limits and paginated reads survive transient failures',async()=>{
   let calls=0
@@ -137,10 +137,11 @@ test('cancelling a refusal clears intent and Sunday is rejected',async()=>{
 
 test('correcting a PIN preserves the house and landmark, with confirmation still required', async () => {
   const c = start({...n, reason_code: 'ADDRESS_ISSUE'}, '', '', false)
-  const fake = {serves: async (pin: string) => pin === '500001'}
+  const serves = async (pin:string)=>pin==='500001'
+  const fake = {serves,lookupPin:async(pin:string)=>({serviceable:await serves(pin)})}
   await receive(c, "It's 42 Example Street, near Library, pincode 12345", fake, day)
   assert.equal(c.draft.line1,'42 Example Street')
-  assert.equal(c.draft.landmark,'near Library')
+  assert.equal(addressPayload(c).landmark,'near Library')
   assert(!c.draft.pincode)
   await receive(c, 'updated PIN 500001', fake, day)
   assert.match(c.events.at(-1)!.text,/city/i)
@@ -148,9 +149,9 @@ test('correcting a PIN preserves the house and landmark, with confirmation still
   assert.equal(c.state,'confirm')
   assert(!c.plan)
   assert.equal(c.draft.line1,'42 Example Street')
-  assert.equal(c.draft.landmark,'near Library')
+  assert.equal(addressPayload(c).landmark,'near Library')
   await receive(c,'42 Example Street, Post office, 500001', fake, day)
-  assert.equal(c.draft.landmark,'Post office')
+  assert.equal(addressPayload(c).landmark,'Post office')
   assert.equal(c.state,'confirm')
 })
 
