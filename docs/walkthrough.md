@@ -9,10 +9,27 @@
 5. **No response** follows one reminder at 30 minutes and another 30 minutes of silence. A late customer reply resumes the flow. Click **Take over** or send a staff message to keep it paused. Check for **Desk took over**. STOP mutes the conversation permanently, including during desk handling. Closed chats have a STOP button.
 6. Compare **Web chats created** with accepted address changes and reattempts under **Rescue actions**. **Payment pending** counts accepted link requests separately. The pilot does not verify payment or delivery.
 
+## Check negations and handoffs
+
+Use a fresh sandbox chat for each row. Compare the desk timeline with the shipment after each turn. Leave real customer opt-outs in place.
+
+| Send in order | Expected result |
+|---|---|
+| **cancel my order** → **parcel wapas mat karo** | The return is discarded. The agent asks for a delivery time. No opt-out or return is recorded. |
+| **pay online** → **cash on delivery** | The payment proposal disappears. COD is acknowledged and the agent asks for a delivery time. No link is sent. |
+| **pay online** → **no** → **yes** | The cancellation is acknowledged. The stale yes cannot send a link. |
+| **address change nahi karna** | Keep the address and ask for delivery timing. |
+| On Saturday, **kal shaam** → **nahi, shaam ko nahi, subah** | Sunday is unavailable. The first reply keeps evening and offers Monday. The next reply keeps morning and asks only for the date. |
+| **42 Lake Road, near School, Darbhanga, 110033** → **haa** | The agent flags Delhi and asks for a corrected city or PIN. No write is planned. Send **City: Delhi** and check the revised proposal before confirming. |
+| **kya response h ab** twice after automatic review | One follow-up acknowledgement. After an operator takes over, neither turn receives an automated reply. |
+| **message mat karo** → **kal shaam** | The second turn stays silent even if the TMS is unavailable. Compare the local mute with the TMS opt-out flag separately. |
+
+For an unconfirmed address, inspect the HTTP status events, the current shipment address and the timeline. If only the delivery failure is visible, keep the case with the desk. Do not blindly repeat a write or promise that the change was accepted.
+
 ## Check a partial address
 
 1. Start a fresh sandbox address issue. Send **PIN : 110033**. The reply should acknowledge 110033 and ask only for the remaining details.
-2. Send **near City Library** and **42 Model Town Road** as separate turns. If the lookup supplied no city, the next question should ask only for the city. Reply **Delhi**. You can also use a label such as **City: Delhi** when a place name is ambiguous.
+2. Send **near City Library** and **42 Model Town Road** as separate turns. The directory supplies Delhi for this PIN when the TMS has no city. For an unlisted PIN with no TMS city, expect the agent to ask for the city. You can also use a label such as **City: Delhi** when a place name is ambiguous.
 3. Check the complete summary for the street, **near City Library**, city and PIN before replying **yes**. A PIN correction invalidates the previous city. A changed summary needs a new confirmation.
 4. Check the saved TMS address. A previously completed wrong-city update needs separate desk review. The new logic does not rewrite historical shipments.
 

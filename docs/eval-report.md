@@ -1,6 +1,44 @@
 # Evaluation report
 
-## Address corrections
+## December 26 verification
+
+| Check | Before | After |
+|---|---:|---:|
+| Original fixtures, rules only | 245/300 | 300/300 |
+| New negation and correction cases, rules only | 8/48 (16.67%) | 48/48 (100%) |
+| Previous extra phrasing set, rules only | 48/48 | 48/48 |
+| Supplemental address flows with no city source | 55/55 | 55/55 |
+
+The 48 new phrasings in `scripts/negation.ts` are separate from the original fixtures and prior wording set. Each starts a separate chat. Twelve examples per language cover keeping the parcel, rejecting prepayment, keeping the address, contact opt-out and slot corrections. The first three start with a conflicting proposal or an address request. The metric checks routing and slot selection, absence of an unintended plan or mute, and the opt-out plan for genuine contact requests. It does not grade fluency or TMS acceptance. These are development regressions, not an estimate of generalization. The original implementation at `662a0a4` failed 16 initial regression tests. Additional tests cover reported past contact, stale dates and rejected slots.
+
+| Language | Before | After |
+|---|---:|---:|
+| English | 3/12 | 12/12 |
+| Hinglish | 3/12 | 12/12 |
+| Hindi | 1/12 | 12/12 |
+| Tamil | 1/12 | 12/12 |
+
+The unchanged `scripts/eval.ts` and original downloaded pack yielded 210/210 development and 90/90 held cases. All 55 address cases now have an independent postal lookup even with the original coverage-only mock. The draft stores a structured landmark name. Confirmation and the planned TMS body use the complete phrase. The scorer still requires a plan for actionable fixtures. The 152 confirmed address or reattempt candidates are offline plans, not deliveries. There were zero model calls in this replay.
+
+Reproduce with `npm run build`, `npm test` (99 passed), `npm run test:browser` (passed), `npm run eval -- --download`, `node --import tsx scripts/fresh.ts` and `node --import tsx scripts/negation.ts`. With the original JSONL in private/, `node --import tsx scripts/address-replay.ts` injects a lookup without a known city and adds a synthetic city and confirmation. That supplemental score is separate.
+
+### Render and TMS
+
+The standard `npm run live` run could not create its disposable tenant. Direct requests to `POST /v1/sandbox/tenants` returned HTTP 500, code `INTERNAL`. The standard 20-case matrix therefore has no new result. We instead ran both live HTTP hooks on Render at `d9ff6c2` with unused open NDRs in four existing, isolated test tenants. Each test compared the shipment before and after, including the timeline, opt-out, address, payment mode and next attempt. The temporary verification code was removed from the release.
+
+| Live cases | Conversation result | TMS result |
+|---|---|---|
+| 4 negated returns | Asked for a delivery time, no mute | 4 unchanged |
+| 3 COD corrections and a plain no | Prepaid proposal cleared | 4 unchanged |
+| Unchanged address and conflicting city with haa | Scheduling prompt or city/PIN clarification | 2 unchanged |
+| Saturday evening request and morning correction | Explained Sunday, offered Monday, then asked only for a date | 1 unchanged |
+| Automatic handoff with repeated follow-up | Acknowledged once | 1 unchanged |
+| Consistent Delhi address with haa | Correctly escalated after three failed attempts, acknowledged once | HTTP 500, unchanged |
+| 5 genuine contact opt-outs, including all four languages | Locally muted, next message silent | HTTP 500, unchanged |
+
+These checks verified the agent and failed-write handling. Successful external address and opt-out writes remain unverified in this run.
+
+## Earlier address corrections
 
 | Check | Result |
 |---|---|

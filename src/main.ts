@@ -35,7 +35,6 @@ async function boot(){
     task.on('exit',code=>console.log('Model replay exit',code))
   }
   const key=env.TMS_API_KEY!
-  if(env.RENDER&&env.ENABLE_EVAL_HOOKS==="true")service.auditField().catch(()=>console.warn("Field audit unavailable"))
   if(env.RENDER_EXTERNAL_URL){
     const url=env.RENDER_EXTERNAL_URL+'/api/events/'+env.WEBHOOK_TOKEN
     const registry=db.db().collection('registry')

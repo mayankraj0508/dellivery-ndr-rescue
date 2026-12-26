@@ -1,12 +1,38 @@
 # Implementation status
 
+## December 26, 2026 — intent corrections and TMS incident
+
+The agent now distinguishes stopping communication from declining a shipment change. A request to keep a parcel, pay on delivery or retain an address clears a conflicting proposal and asks for any missing scheduling details. A plain negative at confirmation discards the proposal. Explicit STOP is permanent in every state. On an automatic review the first follow-up gets one acknowledgement. Desk takeover stays silent. A no-response pause still resumes the conversation.
+
+A Sunday request retains the chosen slot and offers eligible dates. A rejected slot cannot be reused. A booking date that expires while awaiting confirmation is requested again without discarding the slot. The rules run before model fallback. Code still decides all writes, and the HTTP evaluation contract is unchanged.
+
+### Incident evidence
+
+- The non-eval Atlas audit of muted, stopped and opt-out conversations found one false local mute after a negated return. Its TMS record had no opt-out and only a delivery failure. No historical consent or shipment data was changed. This was a chat-based audit with direct reads of affected shipments, not a sweep of unrelated sandbox tenants.
+- The Wakefit address chat recorded customer confirmation, an address intent and three uncertain attempts between 09:16:47 and 09:16:49 UTC. Each reconciliation showed only `DELIVERY_FAILED`. A later direct shipment read still showed NDR without the corrected address. The original server logs did not capture an HTTP status, so the precise historical failure is unknown. Review was appropriate. A repeat with a consistent Delhi address returned HTTP 500 three times with no update. New timelines retain status codes without response bodies, tokens or customer details in errors.
+- Sandbox provisioning also returned HTTP 500 with code `INTERNAL`. A real contact opt-out remained locally muted even when the external write failed. Do not report a successful external mutation until the shipment confirms it. See the [verification report](eval-report.md#december-26-verification).
+
 ## Address corrections
 
-The agent checks the new PIN using the TMS and uses the returned city when available. Otherwise the customer must supply the city. The original shipment city is never copied into the new address. When a PIN changes, the previous PIN’s city is dropped. Older pending proposals without city provenance also require a verified or customer-supplied city and fresh confirmation. Already completed shipments are unchanged.
+Coverage always comes from the TMS. A successful lookup uses the TMS city first, then the exact PIN in the local postal directory. An unknown city must come from the customer. The agent never inherits the shipment city. A conflict prompts for the correct city or PIN, including at confirmation. A bare yes cannot authorize a mismatched draft. The corrected summary needs a fresh confirmation. The agent retains partial fields and sends the full landmark wording, including “near”, to the TMS.
 
-The customer can send the house number and street, landmark, city and PIN in separate messages. Each reply acknowledges retained values and asks for the remaining fields in the conversation language. The confirmation and TMS payload preserve landmark wording such as “near Library”. The confirmation guard repeats coverage validation. A change in the TMS city triggers a revised proposal.
+The directory is a suggestion for address confirmation. It does not establish serviceability or street-level boundaries. The [postal office lookup for 110033](https://api.postalpincode.in/pincode/110033) and the generated index both identify Delhi. No customer data is sent to a third-party geocoder. To rebuild the 6,818-entry snapshot, run `python3 scripts/postal.py > /tmp/postal.json`, review the changes and replace `src/postal.json`. The script requires a single city name across all offices for the exact PIN, matching a postal division and supporting region, state or district. It omits ambiguous entries. Source data can change. Review alternate spellings and localities with the desk if a mismatch persists.
 
-See the [current replay results](eval-report.md#address-corrections) for why the original address scripts now stop before confirmation.
+### Postal data attribution
+
+The snapshot combines the raw office table in [india-pincode 2.5.9](https://www.npmjs.com/package/india-pincode/v/2.5.9) by Deepak Kumar (MIT) with [GeoNames cities15000](https://www.geonames.org/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The derived index filters Indian places by population, joins names to postal office data and discards ambiguous matches.
+
+<details><summary>MIT license for india-pincode</summary>
+
+Copyright (c) Deepak Kumar
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the “Software”), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+</details>
 
 ## December 24 field fixes
 

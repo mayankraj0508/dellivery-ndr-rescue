@@ -5,64 +5,6 @@ import {start,receive,event,success,handoff,tick,type Chat} from './agent.ts'
 import {stop} from './understand.ts'
 
 export class Service{
-  async auditField(){
-    // Reuse only isolated live.ts matrix tenants, never the operator tenant.
-    const keys=new Set<string>()
-    for await(const c of this.db.find({eval:true,result:'address','events.text':/1 Test Road, near Park/}).sort({created:-1})){
-      const key=this.open(c.key)
-      if(key!==process.env.TMS_API_KEY)keys.add(key)
-      if(keys.size===4)break
-    }
-    console.log('Field audit tenants',keys.size)
-    if(!keys.size)return
-    const groups=[
-      [['keep1','parcel wapas mat karo'],['keep2','cancel mat karo'],['keep3','return mat karo'],['keep4','wapas mat bhejo']],
-      [['cod1','pay online','cash on delivery'],['cod2','pay online','i dont want to do the online payment'],['cod3','pay online','i wantt to do cash on delivery'],['no','pay online','no']],
-      [['same','address change nahi karna'],['city','42 Lake Road, near School, darbhanga, 110033','haa'],['time','kal shaam','nahi, shaam ko nahi, subah'],['desk','???','???','???','kya response h ab','kya response h ab']],
-      [['new','42 Lake Road, near School, Delhi, 110033','haa','kya response h ab','kya response h ab'],['mute','message mat karo','kal shaam']]
-    ]
-    ;['stop','call band karo','फोन मत करो','செய்தி அனுப்ப வேண்டாம்'].forEach((text,i)=>groups[i].push(['mute'+i,text,'deliver tomorrow']))
-    const post=async(path:string,body:object)=>{
-      const r=await fetch('http://127.0.0.1:'+process.env.PORT+'/api/eval/conversations'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),redirect:'error'})
-      if(!r.ok)throw new Error('Hook HTTP '+r.status)
-      return await r.json() as any
-    }
-    await Promise.all(Array.from(keys).map(async(key,index)=>{
-      const api=new Tms(key)
-      let label='feed'
-      try{
-        const feed=(await api.request('ndr?status=open&page=1&per_page=50')).data
-        const used=await this.db.distinct('n.awb',{eval:true,'n.awb':{$in:feed.map((n:any)=>n.awb)}})
-        const rows=feed.filter((n:any)=>!used.includes(n.awb))
-        for(const [name,...turns] of groups.filter((_,i)=>i%keys.size===index).flat()){
-          label=name
-          const row=rows.find((n:any)=>n.reason_code===((name==='city'||name==='new')?'ADDRESS_ISSUE':name.startsWith('cod')?'COD_NOT_READY':'CUSTOMER_NOT_REACHABLE'))||rows[0]
-          rows.splice(rows.indexOf(row),1)
-          const awb=row.awb
-          if(await this.db.countDocuments({'n.awb':awb,eval:true})){console.warn('Field audit used',name);continue}
-          const read=()=>api.request('shipments/'+encodeURIComponent(awb))
-          const before=await read()
-          if(before.status!=='NDR'||before.opted_out||before.timeline.some((e:any)=>e.event!=='DELIVERY_FAILED')){console.warn('Field audit not fresh',name);continue}
-          const {conversation_id}=await post('',{awb,tms_api_key:key})
-          const replies:string[]=[]
-          for(const text of turns)replies.push((await post('/'+conversation_id+'/messages',{text})).messages.map((m:any)=>m.text).join(' '))
-          const after=await read()
-          const c=await this.db.findOne({_id:conversation_id,eval:true})
-          const unchanged=after.status==='NDR'&&!after.opted_out&&after.timeline.every((e:any)=>e.event==='DELIVERY_FAILED')&&
-            ['payment_mode','address','next_attempt'].every(k=>JSON.stringify(before[k])===JSON.stringify(after[k]))
-          const pass=name.startsWith('mute')?c?.muted&&!replies[1]:
-            name==='new'?c?.state==='resolved'||(c?.state==='human'&&replies[2]&&!replies[3]):
-            name==='desk'?c?.state==='human'&&replies[3]&&!replies[4]:
-            name==='city'?c?.expectedCity==='Delhi'&&replies.every(t=>t.includes('Delhi'))&&!c.plan:
-            name==='time'?replies[0].includes('Sunday')&&replies[0].includes('shaam')&&c?.draft.slot==='morning'&&!replies[1].includes('shaam'):
-            name==='no'?!c?.action&&/cancel/i.test(replies[1]):
-            c?.action==='reattempt'&&!c.plan&&!c.muted&&c.state==='open'&&(!name.startsWith('cod')||replies[1].includes('COD'))
-          console.log('Field audit',name,pass?'PASS':'FAIL',c?.state,c?.action,unchanged?'unchanged':after.opted_out?'optedOut':after.timeline.some((e:any)=>e.event==='ADDRESS_UPDATED')?'updated':'changed',c?.events.filter(e=>/^TMS .* HTTP \d+$/.test(e.text)).map(e=>e.text).join(','))
-        }
-      }catch(e:any){console.log('Field audit error',label,/^(TMS |Hook HTTP )\d+$/.test(e.message)?e.message:'unavailable')}
-    }))
-    console.log('Field audit finished')
-  }
   private locks=new Map<string,Promise<unknown>>()
   private paused=new Set<string>()
   private master:Buffer
