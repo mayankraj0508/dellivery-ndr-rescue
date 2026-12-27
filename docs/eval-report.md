@@ -1,5 +1,39 @@
 # Evaluation report
 
+## December 27, 2026 — conversation evaluation
+
+The public API and original scorer are unchanged. The stable build passed 118 tests, the Chromium workflow and 300/300 downloaded original fixtures using local rules. The [frozen scenarios](../scripts/dialogues) were committed in `fd1e823` before changing the agent. The 300 development cases use 25 paths, four languages and three variants with different days, NDR reasons or wordings. There are 292 distinct customer text sequences, 60 conversations per reason and 948 customer turns. They exercise opening, collection, confirmation, resolution, polite closure and timeout recovery.
+
+| Run | English | Hinglish | Hindi | Tamil | All | Invariant violations |
+|---|---:|---:|---:|---:|---:|---:|
+| Development, original rules | 48/75 | 51/75 | 48/75 | 48/75 | 195/300 (65%) | 66 |
+| Development, Gemini enabled at `319c5e1` | 75/75 | 75/75 | 75/75 | 72/75 | 297/300 (99%) | 0 |
+| Development, stable rules at `abf2356` | 75/75 | 75/75 | 75/75 | 75/75 | 300/300 (100%) | 0 |
+| Held, Gemini enabled at `46d3876` | 14/15 | 14/15 | 14/15 | 15/15 | 57/60 (95%) | 1 |
+| Public Render hooks, Gemini enabled | 8/8 | 8/8 | 8/8 | 8/8 | 32/32 (100%) | 0 observed |
+
+A pass requires every expected turn and all applicable checks. The simulator checks customer refusals, confirmation and opt-out authority, scheduling bounds, consecutive duplicate replies and language using script and vocabulary heuristics. A direct STOP authorizes its own opt-out. The simulator advances confirmed operations locally without sending them to a carrier. The held set has 15 separate paths per language. It was run once after development and live checks. No changes were made against its outcomes.
+
+The first Gemini run finished on Render at 10:37:02 UTC on December 26. Its three misses were Tamil requests for next week. The model suggested the next available date. The release checks for an explicit future week first and offers dates within the valid window. A regression test injects the conflicting model prediction. We reused the logged run without calling Gemini again or revising its score. Rules and model numbers from different revisions cannot establish model lift.
+
+**Unresolved held cases.** Across 172 turns the scorer flagged a Hindi payment-method question and an English cash-on-delivery choice for unexpected outcomes. It also flagged a Hinglish reply on a negated return for language mismatch. That last check was the one invariant violation. The 95% development threshold was exceeded, but the zero-violation criterion was not met across both sets. The completed held result was recorded at 03:39:45 UTC on December 27, 2026.
+
+### Model use and cost
+
+| Run | Eligible turns | Valid classifications | Cache hits | Provider requests | Timeouts | Fallback turns | Input / output tokens | Estimated USD per conversation |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Development | 741 | 629 (84.89%) | 0 | 47 | 7 | 112 (15.11%) | 125,404 / 40,412 | 0.00030656 |
+| Held | 136 | 104 (76.47%) | 0 | 9 | 2 | 32 (23.53%) | 21,012 / 6,887 | 0.00025973 |
+| Live | 60 | 34 (56.67%) | 0 | 60 | 25 confirmed | 26 (43.33%) | 8,126 / 1,872 | 0.00015123 |
+
+Gemini classifies masked context. Code validates customer evidence, selects approved replies, requires confirmation and owns TMS writes. Eligible turns exclude trivial confirmations, direct STOP and ignored turns after permanent opt-out. Model coverage counts validated interpretations, including those overruled by local evidence. Synthetic runs batch at most 16 independent inputs. A single timed-out batch can cause 16 fallback turns. Production sends one chat per request with a 2.8-second timeout. The model client limits concurrency, caches by masked context and backs off on provider errors.
+
+The development run used 40 successful calls. The seven timeouts explain all 112 development fallback turns. Estimates use [Gemini 3.1 Flash Lite standard rates](https://ai.google.dev/gemini-api/docs/pricing) of $0.25 per million input tokens and $1.50 per million output tokens. Development cost was $0.091969 total. These are estimates from reported tokens, excluding unreported interrupted requests, hosting and messaging. Actual billing depends on the account tier.
+
+The live run sent 68 messages across 32 fresh sandbox conversations using four disposable tenants. It exercised purpose, next delivery dates, payment methods, the COD correction, day and slot selection, cancellations, refusals and fallback escalation. Each conversation passed the expected localized reply checks. All 32 before-and-after shipment snapshots matched. No write was requested. Render recorded 34 successful calls and 25 timeouts while the last request was in flight. The 32 Atlas records show 26 fallback turns in total. The last fallback cause is unknown. The live token estimate counts only reported usage. The live checks compare replies and shipment state, while the offline simulator also inspects internal plans and fields.
+
+Run `node --import tsx scripts/simulator.ts` for development with local rules and `node --import tsx scripts/model-simulator.ts` for real development calls with the configured model key. The held result is archived here. Do not use the held set for iterative testing. The public acceptance script `node --import tsx scripts/conversation-live.ts` uses LIVE_URL and disposable TMS tenants.
+
 ## December 26 verification
 
 | Check | Before | After |

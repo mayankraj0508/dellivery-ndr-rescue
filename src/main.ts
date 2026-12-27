@@ -28,20 +28,6 @@ async function boot(){
   await service.init()
 
   appFor(service,env).listen(Number(env.PORT||3000),'0.0.0.0')
-  // One invocation across all Render workers and restarts. The unique Mongo
-  // key is inserted before any inference and the aggregate is retained.
-  if(env.RENDER&&env.LLM_API_KEY){
-    const runHeld=async()=>{
-      const runs=db.db().collection<{_id:string,started:Date,score?:unknown}>('evaluation_runs')
-      const id={_id:'held-adc79d34bba7d206a10157d29b4d603987f8fe28e69639705bd37cb5224be17b'}
-      const claimed=await runs.updateOne(id,{$setOnInsert:{started:new Date()}},{upsert:true})
-      if(!claimed.upsertedCount)return
-      const {replay}=await import('../scripts/model-simulator.ts')
-      const score=await replay('held')
-      await runs.updateOne(id,{$set:{score}})
-    }
-    void runHeld().catch(()=>console.warn('Dialogue run failed'))
-  }
   // Aggregate counters only. No prompts, identifiers or model output in logs.
   if(env.RENDER){
     let previous=0
