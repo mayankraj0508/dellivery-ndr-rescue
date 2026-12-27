@@ -5,12 +5,53 @@ export type Lang=typeof langs[number]
 export const today=(now=Date.now())=>new Date(now+19800000).toISOString().slice(0,10)
 export const add=(iso:string,n:number)=>new Date(Date.parse(iso)+86400000*n).toISOString().slice(0,10)
 export const dates=(day=today())=>[0,1,2,3].map(n=>add(day,n)).filter(d=>new Date(d).getUTCDay()!==0)
+// Accept both the abbreviated dates shown in chat and full month names.
+const months=new Map<string,number>()
+for(const locale of ['en-GB','hi-IN','ta-IN'])for(const month of ['short','long'] as const){
+  const format=new Intl.DateTimeFormat(locale,{month,timeZone:'UTC'})
+  for(let i=0;i<12;i++){
+    const name=format.format(Date.UTC(2000,i,1)).normalize('NFC').toLowerCase().replace(/[.॰]$/,'')
+    months.set(name,i+1)
+    if(locale==='en-GB')months.set(name.slice(0,3),i+1)
+  }
+}
+
+function monthNumber(word:string){
+  const exact=months.get(word)
+  if(exact||!/^[a-z]{6,}$/.test(word))return exact
+  // Tolerate one mistyped letter only for unambiguous long names.
+  const candidates=[...months].filter(([name])=>name.length===word.length&&
+    [...word].filter((letter,i)=>letter!==name[i]).length===1)
+  if(candidates.length===1)return candidates[0][1]
+}
+
+function namedDate(text:string,day:string){
+  if(!/\d/.test(text))return
+  const s=text.normalize('NFC').toLowerCase()
+  const dayFirst=/(?<![\p{L}\p{M}\d])(\d{1,2})(?:st|nd|rd|th)?[\s-]+(?:of\s+)?([\p{L}\p{M}]+)[.॰]?(?:[,\s-]+(\d{4})\b)?/gu
+  const monthFirst=/([\p{L}\p{M}]+)[.॰]?[\s-]+(\d{1,2})(?:st|nd|rd|th)?\b(?:[,\s-]+(\d{4})\b)?/gu
+  for(const pattern of [dayFirst,monthFirst]){
+    for(const [,a,b,explicitYear] of s.matchAll(pattern)){
+      const [date,word]=pattern===dayFirst?[a,b]:[b,a]
+      const month=monthNumber(word)
+      if(!month)continue
+      // The three-day window can cross into January.
+      const rollover=month===1&&day.slice(5,7)==='12'
+      const year=explicitYear||String(Number(day.slice(0,4))+Number(rollover))
+      const iso=year+'-'+String(month).padStart(2,'0')+'-'+date.padStart(2,'0')
+      return Number.isFinite(Date.parse(iso))&&add(iso,0)===iso?iso:'invalid'
+    }
+  }
+}
+
 export function parseDate(s:string,day=today()){
   const iso=s.match(/\b\d{4}-\d\d-\d\d\b/)
   if(iso)return iso[0]
   const dm=s.match(/\b(\d{1,2})[/-](\d{1,2})(?:[/-](\d{4}))?\b/)
   if(dm)return (dm[3]||day.slice(0,4))+'-'+dm[2].padStart(2,'0')+'-'+dm[1].padStart(2,'0')
-  if(/day after tomorrow|parso|परसों|परसो|நாளை\s*மறுநாள்|naalai maru|nalai maru/.test(s))return add(day,2)
+  const calendar=namedDate(s,day)
+  if(calendar)return calendar
+  if(/day\s+after\s+[tr]om+or+ow|parso|परसों|परसो|நாளை\s*மறுநாள்|naalai maru|nalai maru/.test(s))return add(day,2)
   if(/tom+or+ow|tmrw|\b(kal|kl|naalai|nalai)\b|कल|நாளை/.test(s))return add(day,1)
   if(/today|\baaj\b|आज|இன்று|இன்னிக்கு|innaiku/.test(s))return day
   const delta=s.match(/(\d+)\s*(?:days?|din|दिन|நாள்)/)
