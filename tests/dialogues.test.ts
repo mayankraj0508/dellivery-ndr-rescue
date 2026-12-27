@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {simulate} from '../scripts/simulator.ts'
-import {receive,start} from '../src/agent.ts'
+import {receive,start,tick} from '../src/agent.ts'
 import {Gemini,counters,type Context,type Understanding} from '../src/nlu.ts'
 const day='2026-12-26'
 const fresh=()=>start({awb:'Private-523',ndr_id:'Case-902',reason_code:'COD_NOT_READY',brand:'Acme Shop',customer:{preferred_language:'en'},address:{city:'Private City'},attempted_at:day,attempt_no:1},'','',true)
@@ -104,4 +104,62 @@ test('an explicit future week overrides a model suggestion for the next availabl
   assert.equal(c.state,'open')
   assert.equal(c.draft.date,undefined)
   assert.deepEqual(c.offeredDates,['2026-12-26','2026-12-28','2026-12-29'])
+})
+
+test('standalone greetings restate the question without consuming fallback attempts',async()=>{
+  const c=fresh()
+  const send=(text:string)=>receive(c,text,api,day,async()=>undefined)
+  for(const greeting of ['hi','Hello!','hey there','Good morning']){
+    await send(greeting)
+    assert.equal(c.misses,0)
+    assert.equal(c.state,'open')
+    assert.match(c.events.at(-1)!.text,/choose another delivery time/)
+  }
+  await send('???');await send('???');await send('hi')
+  assert.equal(c.misses,2);assert.equal(c.state,'open')
+  await send('???');assert.equal(c.state,'human')
+})
+
+test('greetings preserve collected fields, confirmation and payment consent',async()=>{
+  const c=fresh()
+  const send=(text:string)=>receive(c,text,api,day,async()=>undefined)
+  await send('hi, Monday');await send('hi')
+  assert.equal(c.draft.date,'2026-12-28')
+  assert.match(c.events.at(-1)!.text,/Morning, afternoon or evening/)
+  await send('afternoon');await send('hello')
+  assert.equal(c.state,'confirm');assert.equal(Boolean(c.plan),false)
+  assert.match(c.events.at(-1)!.text,/Mon, 28 Dec.*afternoon.*Confirm/)
+  await send('pay online');await send('hi')
+  assert.match(c.events.at(-1)!.text,/prepaid link.*Confirm/)
+  await send('yes');assert.equal(c.plan?.action,'payment-mode')
+})
+
+test('fallback attempts expire after thirty minutes or a change of IST day',async()=>{
+  for(const cause of ['gap','midnight','reminder']){
+    const c=fresh()
+    const send=(d:string)=>receive(c,'???',api,d,async()=>undefined)
+    await send(day);await send(day)
+    assert.equal(c.misses,2)
+    if(cause==='gap')c.last-=30*60*1000
+    if(cause==='reminder')tick(c,c.last+30*60*1000)
+    await send(cause==='midnight'?'2026-12-27':day)
+    assert.equal(c.state,'open',cause);assert.equal(c.misses,1)
+    assert.match(c.events.at(-1)!.text,/I can help/)
+  }
+})
+
+test('greetings after a reminder keep the partial address and repeat only the missing fields',async()=>{
+  const c=fresh()
+  const send=(text:string)=>receive(c,text,api,day,async()=>undefined)
+  await send('change address');await send('PIN 110033')
+  const draft={...c.draft},question=c.events.at(-1)!.text
+  tick(c,c.last+30*60*1000)
+  for(const greeting of ['hi','hello','hey']){
+    await send(greeting)
+    const reply=c.events.at(-1)!.text
+    assert(reply.endsWith(question))
+    assert((reply.match(/Please check these details/g)||[]).length<=1)
+    assert.deepEqual(c.draft,draft)
+    assert.equal(c.misses,0)
+  }
 })

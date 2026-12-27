@@ -22,7 +22,7 @@ export type Chat={
   pause?:'timeout'|'desk'|'review',resume?:'open'|'confirm',pinRejects?:number,
   paymentRequest?:number,offeredDates?:string[],modelFallbacks?:number,acknowledged?:boolean,expectedCity?:string,
   landmarkPhrase?:string,citySource?:'customer'|'tms'|'lookup',
-  action?:Action,plan?:Intent,result?:string,misses:number,closed?:number,muted?:boolean
+  action?:Action,plan?:Intent,result?:string,misses:number,missDay?:string,closed?:number,muted?:boolean
 }
 export function event(c:Chat,by:Event['by'],text:string,now=Date.now()){
   c.updated=now
@@ -60,8 +60,9 @@ export function handoff(c:Chat,message='check'){
   event(c,'system','Assigned to desk')
   if(!c.muted)event(c,'agent',say(message,c.lang))
 }
+const idleMs=30*60000
 export function tick(c:Chat,now=Date.now()){
-  if(!['open','confirm'].includes(c.state)||c.muted||now-c.last<30*60000)return false
+  if(!['open','confirm'].includes(c.state)||c.muted||now-c.last<idleMs)return false
   if(c.reminded){
     c.pause='timeout';c.resume=c.state==='confirm'?'confirm':'open'
     c.state='human'
@@ -176,8 +177,10 @@ export async function receive(c:Chat,raw:string,tms:Coverage,day=u.today(),model
   }
 }
 
+const greeting=(s:string)=>/^(?:hi+|hello+|hey+|good (?:morning|afternoon|evening)|namaste|namaskar|vanakkam|नमस्ते|नमस्कार|हाय|हेलो|வணக்கம்|ஹாய்|ஹலோ)(?: there| ji| जी)?[\s!?.।,👋]*$/iu.test(s)
+
 async function route(c:Chat,raw:string,s:string,tms:Coverage,day:string,stopping:boolean,guess?:Understanding){
-  const correction=c.state==='resolved'&&c.result==='reattempt'&&!u.injection(s)&&(u.parseDate(s,day)||u.slot(s))
+  const correction=c.state==='resolved'&&c.result==='reattempt'&&!greeting(s)&&!u.injection(s)&&(u.parseDate(s,day)||u.slot(s))
   if(c.state==='resolved'&&!stopping&&!correction)return
   const reopening=c.state==='closed'&&!stopping
   if(reopening){
@@ -185,7 +188,10 @@ async function route(c:Chat,raw:string,s:string,tms:Coverage,day:string,stopping
     clear(c);delete c.closed;c.misses=0
     event(c,'system','Reopened for a new delivery request')
   }
-  event(c,'customer',raw);c.last=Date.now()
+  const now=Date.now()
+  // A reminder moves c.last forward, but already implies a full idle interval.
+  if(c.misses&&(c.reminded||now-c.last>=idleMs||day!==(c.missDay??u.today(c.last))))c.misses=0
+  event(c,'customer',raw,now);c.last=now
   c.lang=u.language(s,c.lang)
   const tell=(k:string)=>event(c,'agent',say(k,c.lang))
   if(stopping){
@@ -210,11 +216,24 @@ async function route(c:Chat,raw:string,s:string,tms:Coverage,day:string,stopping
   c.reminded=false
   const p=policy(c.n.brand)
   if(!p.languages.includes(c.lang)){c.lang=p.languages[0];handoff(c);return}
+  if(greeting(s)){
+    // Preserve the active question across reminders without interpreting a
+    // salutation as an address fragment, delivery slot or confirmation.
+    const last=c.events.findLast(e=>e.by==='agent'&&!u.langs.some(l=>e.text===say('reminder',l)))?.text
+    if(c.state==='confirm')event(c,'agent',describe(c)+' — '+say('confirm',c.lang))
+    else if(c.action&&last){
+      const prefix=say('retry',c.lang)+' '
+      event(c,'agent',last.startsWith(prefix)?last.slice(prefix.length):last)
+    }
+    else tell(['methods','clarify'].find(k=>u.langs.some(l=>last?.endsWith(say(k,l))))??c.n.reason_code)
+    return
+  }
   if(u.abusive(s)){
     clear(c);c.state='closed';c.result='close_politely';c.closed=Date.now();tell('bye');return
   }
   const fallback=(blocked=false)=>{
     clear(c);c.result=blocked?'no_promise':'redirect'
+    c.missDay=day
     if(++c.misses>=3){handoff(c);return}
     if(blocked)tell('no_promise')
     tell(c.misses===1?'redirect':'example')
@@ -235,7 +254,7 @@ async function route(c:Chat,raw:string,s:string,tms:Coverage,day:string,stopping
     if(c.action==='payment-mode'){
       // Older chats may contain a proposal generated solely by the model.
       // Keep the originating request across informational follow-ups.
-      const prior=c.paymentRequest===undefined?c.events.slice(0,-1).findLast(e=>e.by==='customer'):c.events[c.paymentRequest]
+      const prior=c.paymentRequest===undefined?c.events.slice(0,-1).findLast(e=>e.by==='customer'&&!greeting(e.text.trim())):c.events[c.paymentRequest]
       const choice=u.paymentChoice(prior?.text||'')
       if(choice!=='prepaid'){
         clear(c)
