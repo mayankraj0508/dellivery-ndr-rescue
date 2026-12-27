@@ -1,5 +1,11 @@
 # Implementation status
 
+## December 27 — conversation release checkpoints
+
+1. **Stable build.** Preserved the in-progress fixes on top of `319c5e1`. Tests cover retaining the payment request across a purpose question, selecting the second offered date, correcting a pending date, switching languages and treating an explicit future week as outside the booking window. The development replay no longer launches on deployment. Render emits aggregate model counters without prompts or identifiers. Local checks passed the build, 118 tests, Chromium and 300/300 original fixtures. The local rules simulator passed 300/300 across 948 turns, with zero invariant violations.
+2. **Next.** Verify the live responses, then record the completed Render development run from December 26, 10:37:02 UTC. Do not restart the development run. The 60 frozen conversations have not been run.
+3. **Remaining.** Evaluate the held set once at the end. Save its raw score without tuning. Update the evaluation report and confirm the final deployment.
+
 ## December 26, 2026 — intent corrections and TMS incident
 
 The agent now distinguishes stopping communication from declining a shipment change. A request to keep a parcel, pay on delivery or retain an address clears a conflicting proposal and asks for any missing scheduling details. A plain negative at confirmation discards the proposal. Explicit STOP is permanent in every state. On an automatic review the first follow-up gets one acknowledgement. Desk takeover stays silent. A no-response pause still resumes the conversation.

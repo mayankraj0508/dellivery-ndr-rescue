@@ -1,5 +1,6 @@
 import 'dotenv/config'
 import {spawn} from 'node:child_process'
+import {usage} from './nlu.ts'
 import {verifyFlash} from './model.ts'
 import {MongoClient} from 'mongodb'
 import {Service} from './service.ts'
@@ -27,9 +28,13 @@ async function boot(){
   await service.init()
 
   appFor(service,env).listen(Number(env.PORT||3000),'0.0.0.0')
-  if(env.RENDER&&env.LLM_API_KEY){
-    const once=await db.db().collection('registry').updateOne({id:'dev-'+env.RENDER_GIT_COMMIT},{$setOnInsert:{at:new Date()}},{upsert:true})
-    if(once.upsertedCount)import('../scripts/model-simulator.ts').then(m=>m.replay('dev')).catch(()=>console.warn('Dialogue run failed'))
+  // Aggregate counters only. No prompts, identifiers or model output in logs.
+  if(env.RENDER){
+    let previous=0
+    setInterval(()=>{
+      if(usage.eligible!==previous)console.log('Dialogue live counters',JSON.stringify(usage))
+      previous=usage.eligible
+    },30000).unref()
   }
   if(env.RUN_MODEL_REPLAY==='true'&&env.GEMINI_MODEL){
     const task=spawn(process.execPath,['--import','tsx','scripts/eval.ts','--model','--download'],{

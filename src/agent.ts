@@ -157,7 +157,8 @@ export async function receive(c:Chat,raw:string,tms:Coverage,day=u.today(),model
   const s=raw.normalize('NFC').trim().toLowerCase()
   const stopping=u.stop(s)&&!u.injection(s)
   const offset=c.events.length
-  const previous=c.events.findLast(e=>e.by==='agent')?.text
+  const startOfReply=c.events.findLastIndex(e=>e.by==='customer'||e.by==='desk')
+  const previous=c.events.slice(startOfReply+1).filter(e=>e.by==='agent').map(e=>e.text)
   let guess:Understanding|undefined
   if(s!=='stop'&&!u.yes(s)&&!u.no(s)){
     try{
@@ -168,8 +169,11 @@ export async function receive(c:Chat,raw:string,tms:Coverage,day=u.today(),model
     if(!guess)c.modelFallbacks=(c.modelFallbacks||0)+1
   }
   await route(c,raw,s,tms,day,stopping,guess)
-  const first=c.events.slice(offset).find(e=>e.by==='agent')
-  if(first&&first.text===previous)first.text=say('retry',c.lang)+' '+first.text
+  const replies=c.events.slice(offset).filter(e=>e.by==='agent')
+  if(replies.length&&(replies[0].text===previous.at(-1)||replies.map(e=>e.text).join(' ')===previous.join(' '))){
+    const revised=say('retry',c.lang)+' '+replies[0].text
+    if(safe(revised))replies[0].text=revised
+  }
 }
 
 async function route(c:Chat,raw:string,s:string,tms:Coverage,day:string,stopping:boolean,guess?:Understanding){
@@ -278,7 +282,11 @@ async function route(c:Chat,raw:string,s:string,tms:Coverage,day:string,stopping
     if(query==='window'){clear(c);c.action='reattempt';offer(c,day);return}
   }
   const next=query==='next'&&!pref&&!date
-  if(next)date=u.dates(day).find(d=>d>day)
+  if(next){
+    const anchor=c.action==='reattempt'&&c.draft.date>day?c.draft.date:day
+    date=u.dates(day).find(d=>d>anchor)
+    if(!date){offer(c,day);c.state='open';return}
+  }
   const addressContext=c.action==='address'||(c.n.reason_code==='ADDRESS_ISSUE'&&!c.action)
   const previous=c.action==='address'?{...c.draft}:{}
   // A customer can supply a city after seeing the directory suggestion.
@@ -295,7 +303,7 @@ async function route(c:Chat,raw:string,s:string,tms:Coverage,day:string,stopping
   if(!target&&payment!=='declinedCash'){
     // A suggestion can ask for missing information, never populate a
     // writeable field or propose a return based on a prediction alone.
-    if(guess?.paymentPreference==='cash'&&/pay|money|paise|पैसे|பணம்/.test(s)){tell('methods');return}
+    if(guess?.paymentPreference==='cash'&&/pay|money|paise|पैसे|பணம்/.test(s)){clear(c);tell('methods');return}
     if(guess?.intent==='refusal'||guess?.negatedItems.length){fallback();return}
     if((guess?.intent==='reschedule'||guess?.dateExpression==='vague')&&/deliver|time|slot|date|दिन|நாள்/.test(s))target='reattempt'
     else if(c.state==='open'&&c.action==='address')target='address'

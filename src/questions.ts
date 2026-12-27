@@ -9,13 +9,13 @@ export function question(s:string,g?:Understanding){
   const availability=/\b(?:next|soonest|earliest|available|when|agla|agli|agle|kab)\b|अगल|कब|जल्द|அடுத்த|எப்போது|விரைவ/i.test(s)
   const week=/\b(?:weeks?|weekend|haft\w*)\b|हफ्त|सप्ताह|வாரம்|வாரத்தில்/.test(s)
   const asking=/[?？]|\b(?:what|how|which|explain|help|clarify|kya|kaise)\b|क्या|என்ன/.test(s)
-  if(g?.dateExpression==='next_available'&&/soon|following|earlier|earliest|jaldi|पहला|जल्दी|அடுத்த/.test(s))return 'next'
   if(week&&availability)return 'window'
+  if(g?.dateExpression==='next_available'&&/soon|following|earlier|earliest|jaldi|पहला|जल्दी|அடுத்த/.test(s))return 'next'
   if(availability&&!pay&&(!address(s)||/\b(?:day|date|delivery)\b/.test(s)))return 'next'
   if(purpose)return 'purpose'
   if(pay&&(change||g?.paymentPreference==='change'&&asking))return 'methods'
   if(asking&&g?.intent==='question'&&/\b(?:delivery|parcel|package)\b|डिलीवरी|டெலிவரி/.test(s))return 'purpose'
-  if(asking&&g?.intent==='clarification')return 'clarify'
+  if(asking&&!pay&&g?.intent==='clarification')return 'clarify'
 }
 
 export const jointRequest=(s:string)=>/\b(?:and|also|plus|aur|bhi|then)\b|और|साथ|மற்றும்|மாற்றி|[&+]/.test(s)

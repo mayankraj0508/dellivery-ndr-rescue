@@ -23,7 +23,7 @@ export function language(s:string,prev:Lang):Lang{
   if(/[\u0b80-\u0bff]/.test(s))return 'ta'
   if(/[\u0900-\u097f]/.test(s))return 'hi'
   if(/\bdo[.!?]*$|\b(kal|agli|agla|agle|hafta|hafte|kis|liye|parso[n]?|haan?|nahi[n]?|karo|kar[no]?|hai|hu|mujhe|mera|nhi|mat|bhej\w*|chahiye|wapas|bhejo|karna|nahi|paise|dunga|dungi|paas|band|subah|shaam|baje|de[n]?a|aaj|ji|theek|sahi|krdo|karna|kya|tha|pe)\b/.test(s))return 'hinglish'
-  if(/\b(please|what|next|when|why|how|cash|dont|yes|tomorrow|today|want|my|never|stop|confirm|deliver|wrong|send|refuse|i|would|can|change|address|order)\b/.test(s))return 'en'
+  if(/\b(please|what|next|when|why|how|pay|morning|afternoon|evening|cash|dont|yes|tomorrow|today|want|my|never|stop|confirm|deliver|wrong|send|refuse|i|would|can|change|address|order)\b/.test(s))return 'en'
   return prev
 }
 export {stop,slot,prepaid,paymentChoice,mentionsSlot,slotCorrection,preference} from './intent.ts'

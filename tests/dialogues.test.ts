@@ -70,3 +70,38 @@ test('a reference to an offered date needs a real offer and a customer-supplied 
   assert.equal(c.draft.date,'2026-12-28')
   assert.equal(c.state,'confirm');assert(!c.plan)
 })
+test('repeated questions vary the full answer and retain the active proposal',async()=>{
+  const c=fresh()
+  const ask=async(s:string)=>{
+    const at=c.events.length
+    await receive(c,s,api,day,async()=>value)
+    return c.events.slice(at).filter(e=>e.by==='agent').map(e=>e.text).join(' ')
+  }
+  await ask('Monday evening')
+  const first=await ask('why?')
+  const second=await ask('why?')
+  assert.notEqual(first,second)
+  assert.equal(c.state,'confirm')
+})
+test('the next day after a proposal is relative to the last offered date',async()=>{
+  const c=fresh()
+  for(const s of ['Monday afternoon','next day'])await receive(c,s,api,day,async()=>value)
+  assert.equal(c.draft.date,'2026-12-29')
+  assert.equal(c.draft.slot,'afternoon')
+  assert(!c.plan)
+})
+test('English payment and slot requests switch a non-English conversation',async()=>{
+  for(const text of ['pay online','next day','evening']){
+    const c=fresh();c.lang='hi'
+    await receive(c,text,api,day,async()=>value)
+    assert.equal(c.lang,'en',text)
+  }
+})
+test('an explicit future week overrides a model suggestion for the next available day',async()=>{
+  const c=fresh()
+  await receive(c,'அடுத்த வாரம் அனுப்பவும்',api,day,async()=>({...value,language:'ta',intent:'reschedule',dateExpression:'next_available'}))
+  assert.equal(c.action,'reattempt')
+  assert.equal(c.state,'open')
+  assert.equal(c.draft.date,undefined)
+  assert.deepEqual(c.offeredDates,['2026-12-26','2026-12-28','2026-12-29'])
+})
