@@ -188,3 +188,35 @@ test('polling persists a partial final batch, deduplicates and preserves human c
   assert.equal((await chats.findOne({_id:last._id}))?.state,'human')
   assert.equal(await new Service(chats,secret).tenant(),key)
 })
+
+test('dashboard counts each replied chat once and measures resolution from its first customer message',async t=>{
+  const client=await new MongoClient('mongodb://127.0.0.1:27017',{serverSelectionTimeoutMS:4000}).connect()
+  const db=client.db('test_'+randomUUID())
+  t.after(async()=>{await db.dropDatabase();await client.close()})
+  const service=new Service(db.collection<Chat>('chats'),randomUUID())
+  function row(result?:string,minutes=0,replySecondsBeforeClose:number[]=[],isEval=false){
+    const c=start(n,randomUUID(),'',isEval)
+    const end=c.created+minutes*60000
+    c.events.push({by:'desk',at:c.created+1,text:'Checking'})
+    for(const seconds of replySecondsBeforeClose)c.events.push({by:'customer',at:end-seconds*1000,text:'Reply'})
+    if(result){c.state='resolved';c.closed=end;c.result=result}
+    return c
+  }
+  await service.db.insertMany([row('address',120),row('reattempt',10,[30],true)])
+  const none=await service.metrics()
+  assert.equal(none.replied,0)
+  assert.equal(none.replyRescuePct,null)
+  assert.equal(none.firstReplyMedianSec,null)
+  await service.db.insertMany([
+    row('address',90,[90,5]),row('reattempt',30,[30,10]),row('payment-mode',1,[5]),row(undefined,5,[60])
+  ])
+  const before=await service.db.find().sort({_id:1}).toArray()
+  const m=await service.metrics()
+  assert.deepEqual([m.contacted,m.resolved,m.rescued,m.rescuePct,m.paymentPending,m.medianMin],[5,3,3,60,1,90])
+  assert.deepEqual([m.replied,m.repliedRescued,m.replyRescuePct,m.firstReplyMedianSec],[4,2,50,60])
+  assert.deepEqual(await service.db.find().sort({_id:1}).toArray(),before)
+  await service.db.insertOne(row('rto',60,[180]))
+  const withReturn=await service.metrics()
+  assert.deepEqual([withReturn.replied,withReturn.repliedRescued,withReturn.replyRescuePct,withReturn.firstReplyMedianSec],[5,2,40,90])
+  assert.equal(withReturn.medianMin,75)
+})

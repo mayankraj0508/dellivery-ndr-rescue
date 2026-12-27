@@ -1,6 +1,7 @@
 import React,{useState,useEffect,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
 import type {Chat,Event} from '../src/agent.ts'
+import type {Service} from '../src/service.ts'
 import './index.css'
 const id=location.pathname.split('/chat/')[1]
 const fmt=(ms:number)=>new Date(ms).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'})
@@ -41,6 +42,27 @@ function Customer(){
       <Composer send={load} canReopen={data.canReopen}/>:<footer>{data?'Chat closed':'Connecting…'}
       {data&&data.state!=='stopped'&&<button onClick={()=>load('STOP').catch(e=>fail(e.message))}>STOP</button>}</footer>}</main>
 }
+function replyDuration(seconds:number|null|undefined){
+  if(seconds==null)return '—'
+  if(seconds<60)return seconds+' s'
+  return Math.floor(seconds/60)+' min'+(seconds%60?' '+seconds%60+' s':'')
+}
+function Metrics({m}:{m?:Awaited<ReturnType<Service['metrics']>>}){
+  return <section className="metrics" aria-label="All web chat metrics">
+    <div>Web chats created<strong>{m?.contacted??'—'}</strong></div>
+    <div>Payment pending<strong>{m?.paymentPending??'—'}</strong></div>
+    <div>Resolved<strong>{m?.resolved??'—'}</strong></div>
+    <div>Rescue actions<strong>{m?m.rescuePct+'%':'—'}</strong>
+      {m&&<span>{m.rescued} of {m.contacted} web chats</span>}</div>
+    <div>Rescued after reply<strong>{m?.replyRescuePct==null?'—':m.replyRescuePct+'%'}</strong>
+      {m&&<span>{m.repliedRescued} of {m.replied} chats with replies</span>}</div>
+    <div>Median resolution<strong>{m?.medianMin==null?'—':m.medianMin+' min'}</strong>
+      <span>From chat creation</span></div>
+    <div>Median resolution<strong>{replyDuration(m?.firstReplyMedianSec)}</strong>
+      <span>From first customer reply</span></div>
+    <p>Each chat counts once. Rescues are confirmed redeliveries or address changes. Pending payments are excluded from resolutions.</p>
+  </section>
+}
 function Desk(){
   const [token,auth]=useState(sessionStorage.getItem('desk')||''),[error,fail]=useState('')
   const [q,search]=useState(''),[state,filter]=useState(''),[page,go]=useState(0)
@@ -59,11 +81,10 @@ function Desk(){
     }
     reload();const t=setInterval(reload,5000);return()=>{active=false;clearInterval(t)}
   },[token,q,state,page,selected,version])
-  const m=data?.metrics
   return <><header><Logo/>{token&&<button className="quiet" onClick={()=>{sessionStorage.clear();location.reload()}}>Sign out</button>}</header>
     {error&&<em>{error}</em>}{!token?<main className="login"><h1>Rescue desk</h1><p>Sign in to manage failed deliveries.</p><form onSubmit={e=>{e.preventDefault();auth(String(new FormData(e.currentTarget).get('token')))}}><input aria-label="Access token" placeholder="Access token" type="password" name="token" required/><button>Sign in →</button></form></main>:
     <main><div className="heading"><h1>Delivery exceptions</h1><span>● Live · IST</span></div>
-    <section>{[['Web chats created',m?.contacted],['Payment pending',m?.paymentPending],['Resolved',m?.resolved],['Rescue actions',m?m.rescued+' of '+m.contacted+' ('+m.rescuePct+'%)':'—'],['Median resolution',m?.medianMin==null?'—':m.medianMin+' min']].map(([name,v])=><div key={name}>{name}<strong>{v??'—'}</strong></div>)}</section>
+    <Metrics m={data?.metrics}/>
     <div className="workspace"><aside><form onSubmit={e=>e.preventDefault()}><input placeholder="Search AWB, reason, brand" aria-label="Search" value={q} onChange={e=>{search(e.target.value);go(0);pick('')}}/>
       <select aria-label="State" onChange={e=>{filter(e.target.value);go(0);pick('')}}><option value="">All states</option>{['open','confirm','writing','human','resolved','closed','stopped'].map(v=><option key={v}>{v}</option>)}</select></form>
       <div className="list">{data?.rows.map((r:Chat)=><button key={r._id} className={'row '+(chat?._id===r._id?'selected':'')} onClick={()=>pick(r._id)}>

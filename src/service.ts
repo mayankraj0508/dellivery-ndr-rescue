@@ -4,6 +4,13 @@ import {Tms,hash,type Ndr} from './tms.ts'
 import {start,receive,event,success,handoff,tick,type Chat} from './agent.ts'
 import {stop} from './understand.ts'
 
+function medianDuration(times:number[],unitMs:number){
+  if(!times.length)return null
+  times.sort((a,b)=>a-b)
+  const mid=Math.floor(times.length/2)
+  return Math.round((times[mid]+times[Math.floor((times.length-1)/2)])/(2*unitMs))
+}
+
 export class Service{
   private locks=new Map<string,Promise<unknown>>()
   private paused=new Set<string>()
@@ -131,15 +138,23 @@ export class Service{
     }
   }
   async metrics(){
-    const rows=await this.db.find({eval:false},{projection:{state:1,created:1,closed:1,result:1,'n.attempted_at':1}}).toArray()
+    // Project only event roles and timestamps, never the customer's message text.
+    const chats=await this.db.find({eval:false},{projection:{
+      state:1,created:1,closed:1,result:1,'n.attempted_at':1,'events.by':1,'events.at':1
+    }}).toArray()
+    const rows=chats.map(c=>({...c,firstReply:c.events?.find(e=>e.by==='customer')}))
     const completed=rows.filter(x=>x.state==='resolved')
     const resolved=completed.filter(x=>x.result!=='payment-mode')
     const saved=resolved.filter(x=>['reattempt','address'].includes(x.result!))
-    const times=resolved.map(c=>c.closed!-c.created).sort((a,b)=>a-b)
-    const mid=Math.floor(times.length/2)
+    const replied=rows.filter(x=>x.firstReply).length
+    const repliedRescued=saved.filter(x=>x.firstReply).length
+    const replyTimes=resolved.flatMap(({firstReply,closed})=>
+      firstReply&&closed!=null&&closed>=firstReply.at?[closed-firstReply.at]:[])
     return {paymentPending:completed.length-resolved.length,contacted:rows.length,resolved:resolved.length,rescued:saved.length,
       rescuePct:Number((100*saved.length/Math.max(1,rows.length)).toFixed(2)),
-      medianMin:times.length?Math.round((times[mid]+times[Math.floor((times.length-1)/2)])/120000):null,
+      medianMin:medianDuration(resolved.map(c=>c.closed!-c.created),60000),
+      replied,repliedRescued,replyRescuePct:replied?Number((100*repliedRescued/replied).toFixed(2)):null,
+      firstReplyMedianSec:medianDuration(replyTimes,1000),
       within30:rows.filter(x=>x.created-Date.parse(x.n.attempted_at)<=1800000).length}
   }
 }

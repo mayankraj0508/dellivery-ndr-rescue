@@ -1,5 +1,14 @@
 # Implementation status
 
+## December 27, 2026 — dashboard metrics
+
+The dashboard counts each non-evaluation chat once, even when the same customer sends several messages. The stored shipment record has no stable customer ID for joining separate chats. Search and state filters affect the list only.
+
+- **Rescue actions** keeps the existing count of confirmed redeliveries and address changes divided by all web chats.
+- **Rescued after reply** shows the percentage and count of those rescues among chats with at least one customer message. Open chats, returns and pending payments with replies count toward the denominator only. Agent messages, reminders and desk replies do not count as customer replies.
+- **Median resolution from chat creation** keeps the original timer and rounds to whole minutes. **Median resolution from first customer reply** starts at the first customer message and rounds to seconds. Both end at resolution and exclude payment links awaiting payment. The second median requires a customer reply at or before resolution.
+- A dash means no eligible observations. With no replies the rescue count reads 0 of 0. Both new metrics are computed when the desk loads, with no data migration or conversation changes.
+
 ## December 27 — conversation release checkpoints
 
 1. **Stable build.** Preserved the in-progress fixes on top of `319c5e1`. Tests cover retaining the payment request across a purpose question, selecting the second offered date, correcting a pending date, switching languages and treating an explicit future week as outside the booking window. The development replay no longer launches on deployment. Render emits aggregate model counters without prompts or identifiers. Local checks passed the build, 118 tests, Chromium and 300/300 original fixtures. The local rules simulator passed 300/300 across 948 turns, with zero invariant violations. Render deployed `abf2356` with Atlas. [Build and verify](https://github.com/mayankraj0508/dellivery-ndr-rescue/actions/runs/52050909798) passed. The public acceptance run passed 32/32 across 68 turns (8/8 in each language). All 32 sandbox shipments remained unchanged.
