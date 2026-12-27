@@ -22,7 +22,7 @@ flowchart LR
 
 ## Two-minute review
 
-**Test login** · [Open the console](https://dellivery-ndr-rescue-5wrv.onrender.com/) and enter `DEMO_PASSWORD` in **Access token**. This is a shared public sandbox. Use synthetic messages only.
+**Test login** · [Open the console](https://dellivery-ndr-rescue-5wrv.onrender.com/) and enter `1d4a21fd7yaorn11gi479on0vas521wqi97k9rzojx9r6d5e4fj6sydq7hwyi2mc4xgytiu6wp3ogt2c` in **Access token**. This is a shared public sandbox. Use synthetic messages only.
 
 1. Filter **open**, search **COD_NOT_READY**, select an untouched sandbox row and click **Open chat**.
 2. Send **pay online**, then **I want to pay cash**. The link proposal disappears. Send **next delivery date**, **morning**, then **evening**. Check the date, revised slot and COD before sending **yes**.
