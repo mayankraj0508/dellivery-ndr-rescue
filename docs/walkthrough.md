@@ -1,75 +1,59 @@
-# Walkthrough for an operator and engineer
+# Explaining the pilot
 
-## Field checks on the web desk
+## A wrong reschedule
 
-1. Sign in and search for an open sandbox AWB. Open its chat. The initial text is created in the web conversation. No phone notification is sent.
-2. On a day when tomorrow is eligible, send **kal**. Check the weekday and date, then send **shaam**. Try **nahi, parso subah** before confirming. The summary should change if the new date is eligible. Sunday and dates outside today through day three are excluded. Confirm only the final proposal.
-3. A change after booking goes to **Desk review**. Check the existing booking with dispatch before changing it. A repeated yes does nothing.
-4. For an address issue follow the partial-address check below. Two negative checks transfer the chat to the desk. A lookup failure immediately goes to review without a coverage claim.
-5. **No response** follows one reminder at 30 minutes and another 30 minutes of silence. A late customer reply resumes the flow. Click **Take over** or send a staff message to keep it paused. Check for **Desk took over**. STOP mutes the conversation permanently, including during desk handling. Closed chats have a STOP button.
-6. Compare **Web chats created** with accepted address changes and reattempts under **Rescue actions**. **Payment pending** counts accepted link requests separately. The pilot does not verify payment or delivery.
+This is a hypothetical incident drill. The example assumes dispatch has confirmed one incorrect booking.
 
-## Check negations and handoffs
+**Ops head** — The customer asked for evening. Why did we send the courier in the morning?
 
-Use a fresh sandbox chat for each row. Compare the desk timeline with the shipment after each turn. Leave real customer opt-outs in place.
+**Engineer** — The customer first chose morning and confirmed it. They changed to evening after the booking. The TMS still shows morning. We risk a wasted trip, a courier penalty and another failed delivery. We know about one shipment so far.
 
-| Send in order | Expected result |
-|---|---|
-| **cancel my order** → **parcel wapas mat karo** | The return is discarded. The agent asks for a delivery time. No opt-out or return is recorded. |
-| **pay online** → **cash on delivery** | The payment proposal disappears. COD is acknowledged and the agent asks for a delivery time. No link is sent. |
-| **pay online** → **no** → **yes** | The cancellation is acknowledged. The stale yes cannot send a link. |
-| **address change nahi karna** | Keep the address and ask for delivery timing. |
-| On Saturday, **kal shaam** → **nahi, shaam ko nahi, subah** | Sunday is unavailable. The first reply keeps evening and offers Monday. The next reply keeps morning and asks only for the date. |
-| **42 Lake Road, near School, Darbhanga, 110033** → **haa** | The agent flags Delhi and asks for a corrected city or PIN. No write is planned. Send **City: Delhi** and check the revised proposal before confirming. |
-| **kya response h ab** twice after automatic review | One follow-up acknowledgement. After an operator takes over, neither turn receives an automated reply. |
-| **message mat karo** → **kal shaam** | The second turn stays silent even if the TMS is unavailable. Compare the local mute with the TMS opt-out flag separately. |
+**Ops head** — What are you doing now?
 
-For an unconfirmed address, inspect the HTTP status events, the current shipment address and the timeline. If only the delivery failure is visible, keep the case with the desk. Do not blindly repeat a write or promise that the change was accepted.
+**Engineer** — I’ll take over the chat and ask dispatch to hold that stop. I’ll compare the customer’s words, the last confirmed summary and the shipment timeline. I’ll tell the customer we’re checking the change. I won’t promise evening or create a second booking. Dispatch must verify the correction on the courier’s run before we confirm it to the customer.
 
-## Check a partial address
+**Ops head** — Why didn’t the retry protection fix it?
 
-1. Start a fresh sandbox address issue. Send **PIN : 110033**. The reply should acknowledge 110033 and ask only for the remaining details.
-2. Send **near City Library** and **42 Model Town Road** as separate turns. The directory supplies Delhi for this PIN when the TMS has no city. For an unlisted PIN with no TMS city, expect the agent to ask for the city. You can also use a label such as **City: Delhi** when a place name is ambiguous.
-3. Check the complete summary for the street, **near City Library**, city and PIN before replying **yes**. A PIN correction invalidates the previous city. A changed summary needs a new confirmation.
-4. Check the saved TMS address. A previously completed wrong-city update needs separate desk review. The new logic does not rewrite historical shipments.
+**Engineer** — In this drill the desk missed the review before dispatch. The original booking succeeded. A new slot changes the request key. Sending it again could create another instruction. The app hands post-booking changes to the desk. It cannot withdraw a stop from a courier’s route.
 
-## Check a polite closure
+**Ops head** — What stops this happening again?
 
-1. In an automated sandbox chat, request a delivery time and leave the proposal unconfirmed. Send an insult. The agent ends the chat politely and discards that proposal.
-2. Send **yes**. The chat stays closed and no booking is made. Use **New delivery request** to send **kal shaam** when tomorrow is eligible. Check the new date and slot. Confirm only if the proposal is correct.
-3. In a separate chat, send an insult and then **STOP**. The new-request field disappears. Sending a delivery request through the evaluation hook must also return an empty messages array.
+**Engineer** — Today I’ll check every post-booking correction since the last dispatch cut-off. I propose a named owner and a five-minute alert for each unresolved change, plus a dispatch check before departure. Keep this path manual until we can show a single corrected stop in a rehearsal. The alert is proposed work.
 
-## Talking to Ritu after a wrong reschedule
+## What to show in two tabs
 
-**Ritu** — The customer said Friday evening. Why is a courier going on Friday morning?
+Use two different open sandbox shipments for the two checks. A confirmation can change a sandbox shipment.
 
-**Engineer** — I’ll take over this chat now and check the courier's current run before anyone rebooks it. I’ll compare the original message, the date and slot we showed, the reply we treated as confirmation and the TMS timeline. A successful API response alone tells us nothing about what the customer meant.
+1. **Before confirmation.** Choose **Open chat**. Send **pay online**, **I want to pay cash**, **next delivery date**, **morning**, then **evening**. The latest proposal should show evening and cash on delivery. The desk should have no payment-link event. Reply **yes** once. Check the recorded write outcome before reporting a booking.
+2. **Desk control.** On a second open case choose **Take over**. Send a customer question, then answer from the desk. Check that the customer sees the desk reply. STOP remains available and mutes the chat. Use **No response** for chats that can resume automatically. **Desk took over** means an operator owns replies.
 
-**Ritu** — Will another booking make this worse?
+## Scope trade-offs
 
-**Engineer** — It could. Please hold the disputed stop with dispatch. If Friday morning is already booked, the desk needs to correct that booking through the TMS owner. Our retry key prevents duplicates of the same request. It cannot cancel a different time. I’ll acknowledge the problem to the customer, verify the exact date and evening slot, then report back when dispatch confirms the change.
+- A web chat makes corrections and desk review easy to inspect. It leaves the 30-minute phone reach target untested.
+- Confirmation costs a turn. It gives the customer a chance to catch a wrong day, slot, address or return.
+- Cash stays COD unless the customer requests a switch and confirms. The TMS sends the link. We cannot observe settlement here.
+- One process keeps request budgets and turn ordering simple. Before adding replicas, coordinate rate limits and write ownership across processes.
 
-**Ritu** — How will we prevent it happening again?
+## Week-one rollout
 
-**Engineer** — I’ll check for a missed correction or ambiguous confirmation, isolate similar cases, add a regression test and put that path on manual review until it passes. Tomorrow I’ll bring the number affected, who contacted them, and evidence from dispatch.
+These are proposed operating gates, not observed results. A consented channel, dispatch contacts and access review are prerequisites. Keep the normal desk process available throughout.
 
-## Friday demo
+| When | What the lead checks | When to pause |
+|---|---|---|
+| Days 1–2, shadow only | Compare 20 proposals per language to independent desk decisions. Exercise dropped responses, STOP and handoff. | Keep a language in shadow if fewer than 19/20 agree. Pause the affected flow on any wrong shipment, date or slot. |
+| Days 3–4, limited traffic | Randomly assign eligible shipments within brand, reason and attempt to the pilot or usual desk service. Record channel receipts within 30 minutes / eligible NDRs, replies and pending age. | Investigate every missing receipt. Pause expansion below 95% timely receipts in the last 100 cases or if the daily median from failed attempt reaches two hours. |
+| Daily, before dispatch | Reconcile every uncertain write and post-booking change with the courier run. Check desk queue age. | Hold the affected stop for any unresolved discrepancy. Stop automation for a duplicate booking, unconfirmed write applied, opt-out breach or private data disclosure. |
+| Days 5–7 | Compare terminal outcomes by arm, show sample sizes and unresolved shipments, and calculate spend including staff time. | Pause expansion if treatment RTO exceeds control, re-attempt success is at or below 70%, or cost exceeds ₹10 per avoided return without finance review. Defer expansion if outcomes are too sparse to judge. |
 
-1. Open the service. Use the OPS_TOKEN value from the private Render environment. Wait for the first poll. Filter by brand or reason and open a shipment.
-2. Open its chat in another tab. Try a valid date and morning slot. Change it to evening. Verify the revised summary, then confirm. Compare the desk event list to the TMS record.
-3. On another chat, take over before confirming. Send a desk reply. Confirm that the customer sees only the desk message. Try STOP on a fresh chat and inspect the opt-out event.
-4. Show the metrics. A rescue action means an accepted change, not proof the parcel arrived. Show the held-out errors before discussing wider rollout.
+The brief’s outreach goal remains 100%. A web opening cannot count as a receipt. Wait for mature four-week cohorts before claiming an RTO reduction. See [definitions](discovery.md).
 
-## How to read the code
+## Code tour in Hinglish
 
-- Start at src/main.ts. It connects storage, recovers interrupted writes, starts Express, registers the webhook and polls as insurance.
-- src/http.ts separates public evaluation, capability-based customer links and the staff token. A conversation ID links messages to a shipment.
-- src/service.ts saves Mongo documents. Each revision acts like a ticket number. If the desk changes the ticket while a reply is being prepared, the old revision cannot replace it.
-- src/understand.ts reads dates, slots and fields. Look at the vocabulary filter before the Gemini request. src/copy.ts holds approved replies.
-- src/agent.ts decides what question to ask next. Compare a bare yes on a new chat with a yes following a summary. Only a pending decision can become a write, except a direct STOP.
-- src/tms.ts checks the timeline if a write response disappears. A matching event and state finish it without another POST.
-- web/index.tsx contains the desk and customer views. scripts/eval.ts scores offline conversations. scripts/live.ts checks the two HTTP endpoints against a separate tenant.
+**Example.** Customer ne pehle cash chuna hai. Aaj Sunday hai aur kal Monday. Ab message aata hai **kal shaam**.
 
-## Scope and week one
-
-Prioritize one safe instruction per shipment, understandable corrections and a usable desk over voice, fancy analytics or a payment UI. On day one validate credentials, disable test hooks outside the sandbox, test opt-out and exercise an outage drill. On days two and three shadow the desk and audit language and PIN errors. Then sample a small randomized treatment and control cohort per brand, reason and attempt. Keep phone follow-up for both groups. Each day measure 30-minute coverage, reply rate, confirmed actions, unresolved age, manual workload, model spend and duplicate timeline events. Report week-one directional estimates with cohort sizes. Wait for terminal scans before claiming RTO savings.
+1. [Web chat](../web/index.tsx) se message [HTTP route](../src/http.ts) par aata hai. Route chat ID se sahi conversation dhoondhta hai.
+2. [Service.turn](../src/service.ts) ek chat ke messages ko ek-ek karke chalata hai. MongoDB se pehle ka sawaal, draft aur chat ki state milti hai.
+3. [receive](../src/agent.ts) model ko sirf chhante hue shabd aur [masked context](../src/context.ts) deta hai. Model ka jawab na aaye toh bhi rules kaam karte hain.
+4. [Date parser](../src/understand.ts) IST ke hisaab se **kal** ko Monday samajhta hai. [Slot parser](../src/intent.ts) **shaam** ko evening banata hai. Code check karta hai ki date allowed hai.
+5. Ab customer ko Monday, shaam aur COD dikhte hain. Abhi booking nahi hui. Customer **nahi, subah** bole toh naya time dikha kar phir se poochhenge.
+6. **Haan** aane par date dobara check hoti hai. Pehle plan MongoDB mein save hota hai. Phir [TMS client](../src/tms.ts) booking bhejta hai. Agar jawab raste mein kho gaya toh pehle shipment aur timeline check karte hain. Pakka saboot nahi mila toh desk dekhegi. Customer ko galat confirmation nahi bhejte.
