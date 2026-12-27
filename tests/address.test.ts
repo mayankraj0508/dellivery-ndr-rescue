@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {addressPayload,start,receive,type Chat} from '../src/agent.ts'
 
+import {say} from '../src/copy.ts'
 import type {Lang} from '../src/understand.ts'
 
 function chat(lang:Lang='en'){
@@ -121,4 +122,57 @@ test('a TMS city is acknowledged without asking for it, and is removed for a dif
   assert.match(await turn(c,'400013'),/city/i)
   assert(!c.draft.city)
   assert.equal(addressPayload(c).landmark,'near the station')
+})
+
+test('a known city cannot fill the missing landmark after a PIN lookup',async()=>{
+  const c=chat()
+  const send=async(text:string)=>{
+    await receive(c,text,{serves:async()=>true},'2026-12-24',async()=>undefined)
+    return c.events.at(-1)!.text
+  }
+  await send('PIN 110033')
+  assert.match(await send('42 Lake Road'),/send your landmark/i)
+  const before={...c.draft}
+  assert.match(await send('darbhanga'),/110033.*Delhi.*correct city or PIN/)
+  assert.deepEqual(c.draft,before)
+  assert.equal(c.state,'open')
+  assert.equal(c.landmarkPhrase,undefined)
+  await send('yes')
+  assert.equal(Boolean(c.plan),false)
+  assert.match(await send('Delhi'),/send your landmark/i)
+  assert.match(await send('near Delhi Public School'),/near Delhi Public School.*Delhi.*110033/)
+  await send('yes')
+  assert.deepEqual(c.plan?.body,{line1:'42 Lake Road',landmark:'near Delhi Public School',city:'Delhi',pincode:'110033'})
+})
+
+for(const lang of ['en','hinglish','hi','ta'] as const){
+  test(lang+' asks for the correct city or PIN and preserves a partial street address',async()=>{
+    const c=chat(lang),tms=api(()=>'Delhi')
+    await turn(c,'110033',tms)
+    await turn(c,'House 12',tms)
+    const draft={...c.draft}
+    const reply=await turn(c,'  BeNgAlUrU. ',tms)
+    assert(reply.includes(say('mismatch',lang)),reply)
+    assert.deepEqual(c.draft,draft)
+    assert(!c.draft.street&&!c.draft.landmark&&!c.plan)
+    await turn(c,'opposite Darbhanga',tms)
+    assert.equal(addressPayload(c).landmark,'opposite Darbhanga')
+    assert.equal(c.expectedCity,'Delhi')
+    await turn(c,'560001',api(()=>'Bengaluru'))
+    assert.equal(c.draft.city,'Bengaluru')
+    assert.equal(c.expectedCity,undefined)
+    assert.equal(c.draft.house,'12')
+  })
+}
+
+test('only whole city names trigger a conflict, never landmark descriptions or street names',async()=>{
+  for(const place of ['near Delhi Public School','opposite Darbhanga','beside Kolkata Market','behind Chennai Central','next to Jaipur','Clock Tower']){
+    const c=chat(),tms=api(()=>'Delhi')
+    await turn(c,'110033',tms)
+    await turn(c,'12 Mumbai Road',tms)
+    await turn(c,place,tms)
+    assert.equal(c.state,'confirm',place)
+    assert.equal(c.draft.line1,'12 Mumbai Road')
+    assert.equal(addressPayload(c).landmark,place)
+  }
 })

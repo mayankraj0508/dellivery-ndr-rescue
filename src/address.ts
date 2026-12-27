@@ -5,7 +5,7 @@ import {no,type Lang} from './understand.ts'
 const pinField=/(?:(?:pin(?:\s*code)?|पिन(?:\s*कोड)?|பின்(?:கோடு)?|அஞ்சல் குறியீடு)\s*(?:is|hai|[:=-])?\s*)?\b(\d{5,6})\b/i
 const cityLabel=/^(?:(?:my|mera|मेरे|मेरा|என்)\s+)?(?:city\b|town\b|shehar\b|shahar\b|शहर|नगर|நகரம்|ஊர்)\s*(?:is\b|hai\b|[:=-])?\s*/i
 const placeLabel=/^(?:landmark|लैंडमार्क|அடையாளம்)\s*(?:is\b|hai\b|[:=-])?\s*/i
-const relation=/^(?:(?:near|opposite|beside|next to|behind|पास|नजदीक|सामने|அருகில்|எதிரில்)\s+.+)|\s+(?:के पास|ke paas|அருகில்)$/i
+export const landmarkRelation=/^(?:(?:near|opposite|beside|next to|behind|पास|नजदीक|सामने|அருகில்|எதிரில்)\s+.+)|\s+(?:के पास|ke paas|அருகில்)$/i
 const streetLabel=/^(?:street|road|gali|गली|தெரு)\s*[:=-]\s*/i
 const streetName=/\b(?:road|rd|street|lane|avenue|nagar|colony|society|apartments|marg|gali)\b|सड़क|गली|சாலை|தெரு/i
 const numberLabel=/^(?:house|flat|plot|door|मकान|வீட்டு)\s*(?:number|no\.?|नंबर|எண்)?\s*[:=-]?\s*/i
@@ -32,7 +32,7 @@ export function addressParts(raw:string,old:Payload){
     if(cityLabel.test(part)){
       const city=part.replace(cityLabel,'').trim()
       if(locality.test(city))fields.city=city
-    }else if(placeLabel.test(part)||relation.test(part)){
+    }else if(placeLabel.test(part)||landmarkRelation.test(part)){
       const place=part.replace(placeLabel,'').trim()
       if(place)fields.landmark=place
     }else if(streetLabel.test(part))fields.street=part.replace(streetLabel,'')

@@ -1,8 +1,8 @@
 import {contextFor} from './context.ts'
 import {analysis,type Understanding} from './nlu.ts'
 import {question,jointRequest,filler,referencedDate} from './questions.ts'
-import {hash,intent,postalCity,Tms,type Intent,type Ndr,type Action,type Payload} from './tms.ts'
-import {addressParts,addressPrompt,mergeAddress} from './address.ts'
+import {hash,intent,isPostalCity,postalCity,Tms,type Intent,type Ndr,type Action,type Payload} from './tms.ts'
+import {addressParts,addressPrompt,landmarkRelation,mergeAddress} from './address.ts'
 import {say} from './copy.ts'
 import {normalizeSlotWords} from './intent.ts'
 import * as u from './understand.ts'
@@ -292,7 +292,9 @@ async function route(c:Chat,raw:string,s:string,tms:Coverage,day:string,stopping
   // Keep the customer's payment preference out of the reattempt write payload.
   if(payment)c.codChosen=payment==='cod'
   const pref=payment==='cod'?'cod':u.preference(s)
-  const query=question(s,guess)
+  const addressContext=c.action==='address'||(c.n.reason_code==='ADDRESS_ISSUE'&&!c.action)
+  // In an address, "next to" introduces a landmark.
+  const query=addressContext&&landmarkRelation.test(s)?undefined:question(s,guess)
   const hasAddress=u.address(s)
   const multi=jointRequest(s)&&[hasAddress,!!(date||slot),payment==='prepaid'||u.refusal(s)].filter(Boolean).length>1
   if(multi&&!pref){clear(c);c.misses=0;tell('clarify');return}
@@ -316,11 +318,18 @@ async function route(c:Chat,raw:string,s:string,tms:Coverage,day:string,stopping
     date=u.dates(day).find(d=>d>anchor)
     if(!date){offer(c,day);c.state='open';return}
   }
-  const addressContext=c.action==='address'||(c.n.reason_code==='ADDRESS_ISSUE'&&!c.action)
   const previous=c.action==='address'?{...c.draft}:{}
   // A customer can supply a city after seeing the directory suggestion.
   if(c.expectedCity||fromLookup(c)&&previous.landmark)delete previous.city
-  const parts=addressParts(raw,previous)
+  // Check a whole city reply before guessing which missing address field it fills.
+  const pinCity=c.expectedCity||(fromLookup(c)?c.draft.city:undefined)
+  const name=cityKey(s.replace(/[.,!?।]+$/u,''))
+  const matchesPin=pinCity&&name===cityKey(pinCity)
+  if(pinCity&&!matchesPin&&isPostalCity(name)){
+    c.misses=0
+    mismatch(c,pinCity);return
+  }
+  const parts:Payload=pinCity&&matchesPin?{city:pinCity}:addressParts(raw,previous)
   const fragment=addressContext&&Object.keys(parts).length>0&&!date&&!slot&&!u.retryRequest(s)
   // Resolve explicit instructions before consulting the model. A prediction
   // alone can never propose a payment link, even during prepaid confirmation.
@@ -361,9 +370,8 @@ async function route(c:Chat,raw:string,s:string,tms:Coverage,day:string,stopping
     if(parts.pincode&&c.draft.pincode&&parts.pincode!==c.draft.pincode){
       delete c.draft.city;delete c.citySource;delete c.expectedCity
     }
-    const expected=c.expectedCity||(fromLookup(c)?c.draft.city:undefined)
-    if(expected&&!parts.pincode&&!parts.city&&/^[\p{L}\p{M} .'-]+$/u.test(raw)&&c.expectedCity){
-      parts.city=raw.trim();delete parts.landmark
+    if(c.expectedCity&&!parts.pincode&&!parts.landmark&&!parts.city&&/^[\p{L}\p{M} .'-]+$/u.test(raw)){
+      parts.city=raw.trim()
     }
     if(parts.city)c.citySource='customer'
     if(parts.landmark){
@@ -371,11 +379,11 @@ async function route(c:Chat,raw:string,s:string,tms:Coverage,day:string,stopping
       parts.landmark=parts.landmark.replace(/^(?:near|opposite|beside|next to|behind|पास|नजदीक|सामने|அருகில்|எதிரில்)\s+|\s+(?:के पास|ke paas|அருகில்)$/gi,'').trim()||parts.landmark
     }
     c.draft=mergeAddress(c.draft,parts)
-    if(expected&&!parts.pincode){
-      if((!parts.city&&c.expectedCity)||(parts.city&&cityKey(expected)!==cityKey(parts.city))){
-        mismatch(c,expected);return
+    if(pinCity&&!parts.pincode){
+      if((!parts.city&&c.expectedCity)||(parts.city&&cityKey(pinCity)!==cityKey(parts.city))){
+        mismatch(c,pinCity);return
       }
-      delete c.expectedCity;c.citySource='lookup';c.draft.city=expected
+      delete c.expectedCity;c.citySource='lookup';c.draft.city=pinCity
     }
     if(parts.pincode&&!await checkPin(c,tms))return
     if(!addressReady(c))return
