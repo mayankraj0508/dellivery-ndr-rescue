@@ -84,9 +84,29 @@ const times=[
  ['afternoon',/afternoon|noon|dop[ae]?h?[ae]?r|दोपहर|மதிய|பிற்பகல்|mathiyam/],
  ['evening',/eve?ning|night|sha+m|शाम|रात|மாலை|சாயங்கால|maalai/]
 ] as const
+// Only repair whole slot words with a stable prefix and one extra,
+// missing or transposed letter. Keep negations and punctuation intact.
+export function normalizeSlotWords(s:string){
+  return s.replace(/\b[a-z]{6,10}\b/g,word=>{
+    for(const [name] of times){
+      if(!word.startsWith(name.slice(0,3))||word===name)continue
+      const longer=word.length>name.length?word:name
+      const shorter=longer===word?name:word
+      for(let i=3;i<longer.length;i++){
+        if(longer.slice(0,i)+longer.slice(i+1)===shorter)return name
+        if(i+1<longer.length&&longer.slice(0,i)+longer[i+1]+longer[i]+longer.slice(i+2)===shorter)return name
+      }
+    }
+    return word
+  })
+}
 export const slotCorrection=(s:string)=>/(?:காலை|மாலை|மதியம்)\s+(?:வேண்டாம்|இல்லை)|(?:सुबह|शाम|दोपहर) (?:को )?नहीं चाहिए/.test(s)
-export const mentionsSlot=(s:string)=>times.some(([,pattern])=>pattern.test(s))
+export function mentionsSlot(s:string){
+  const normalized=normalizeSlotWords(s)
+  return times.some(([,pattern])=>pattern.test(normalized))
+}
 export function slot(s:string){
+  s=normalizeSlotWords(s)
   const mentions=times.flatMap(([name,pattern])=>{
     const m=pattern.exec(s)
     return m?[{name,at:m.index,end:m.index+m[0].length}]:[]

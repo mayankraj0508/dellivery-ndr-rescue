@@ -4,6 +4,7 @@ import {question,jointRequest,filler,referencedDate} from './questions.ts'
 import {hash,intent,postalCity,Tms,type Intent,type Ndr,type Action,type Payload} from './tms.ts'
 import {addressParts,addressPrompt,mergeAddress} from './address.ts'
 import {say} from './copy.ts'
+import {normalizeSlotWords} from './intent.ts'
 import * as u from './understand.ts'
 
 const all:Action[]=['address','reattempt','payment-mode','rto','opt-out']
@@ -20,7 +21,7 @@ export type Chat={
   _id:string,n:Ndr,key:string,eval:boolean,lang:u.Lang,state:State,rev:number,
   created:number,updated:number,last:number,reminded:boolean,events:Event[],draft:Payload,
   pause?:'timeout'|'desk'|'review',resume?:'open'|'confirm',pinRejects?:number,
-  paymentRequest?:number,offeredDates?:string[],modelFallbacks?:number,acknowledged?:boolean,expectedCity?:string,
+  codChosen?:boolean,paymentRequest?:number,offeredDates?:string[],modelFallbacks?:number,acknowledged?:boolean,expectedCity?:string,
   landmarkPhrase?:string,citySource?:'customer'|'tms'|'lookup',
   action?:Action,plan?:Intent,result?:string,misses:number,missDay?:string,closed?:number,muted?:boolean
 }
@@ -38,7 +39,7 @@ export function start(n:Ndr,tenant:string,key:string,isEval:boolean):Chat{
   const now=Date.now(),p=policy(n.brand)
   const pref=u.langs.find(l=>l===n.customer.preferred_language)||'en'
   const lang=p.languages.includes(pref)?pref:p.languages[0]
-  const c:Chat={_id:hash(tenant,n.ndr_id,n.attempt_no),key,n,eval:isEval,lang,state:'open',rev:0,created:now,updated:now,last:now,reminded:false,events:[],draft:{},misses:0}
+  const c:Chat={_id:hash(tenant,n.ndr_id,n.attempt_no),key,n,eval:isEval,lang,codChosen:false,state:'open',rev:0,created:now,updated:now,last:now,reminded:false,events:[],draft:{},misses:0}
   event(c,'system','NDR • '+n.reason_code+' • '+n.attempted_at)
   event(c,'agent',n.brand+(p.tone==='friendly'?' 👋':'')+' · '+say(n.reason_code,lang))
   return c
@@ -135,7 +136,8 @@ export function describe(c:Chat){
   const b=c.action==='address'?addressPayload(c):c.draft
   const detail=c.action==='address'?[b.line1,b.landmark,b.city,b.pincode].join(', '):
     c.action==='reattempt'?display(b.date,c.lang)+' · '+say(b.slot,c.lang):''
-  return say(c.action!,c.lang)+(detail?' · '+detail:'')
+  const payment=c.action==='reattempt'&&c.codChosen?say('codSummary',c.lang):''
+  return [say(c.action!,c.lang),detail,payment].filter(Boolean).join(' · ')
 }
 function addressReady(c:Chat){
   const prompt=addressPrompt(addressPayload(c),c.lang)
@@ -157,6 +159,12 @@ export async function receive(c:Chat,raw:string,tms:Coverage,day=u.today(),model
   if(c.muted||c.state==='stopped')return
   const s=raw.normalize('NFC').trim().toLowerCase()
   const stopping=u.stop(s)&&!u.injection(s)
+  // Older redelivery drafts stored the cash acknowledgement only in the timeline.
+  if(c.codChosen===undefined&&c.action==='reattempt'){
+    const last=c.events.findLast(e=>e.by==='agent'&&u.langs.some(l=>
+      e.text.endsWith(say('cod',l))||e.text.includes(say('payment-mode',l))))
+    c.codChosen=!!last&&u.langs.some(l=>last.text.endsWith(say('cod',l)))
+  }
   const offset=c.events.length
   const startOfReply=c.events.findLastIndex(e=>e.by==='customer'||e.by==='desk')
   const previous=c.events.slice(startOfReply+1).filter(e=>e.by==='agent').map(e=>e.text)
@@ -177,7 +185,7 @@ export async function receive(c:Chat,raw:string,tms:Coverage,day=u.today(),model
   }
 }
 
-const greeting=(s:string)=>/^(?:hi+|hello+|hey+|good (?:morning|afternoon|evening)|namaste|namaskar|vanakkam|नमस्ते|नमस्कार|हाय|हेलो|வணக்கம்|ஹாய்|ஹலோ)(?: there| ji| जी)?[\s!?.।,👋]*$/iu.test(s)
+const greeting=(s:string)=>/^(?:hi+|hello+|hey+|good (?:morning|afternoon|evening)|namaste|namaskar|vanakkam|नमस्ते|नमस्कार|हाय|हेलो|வணக்கம்|ஹாய்|ஹலோ)(?: there| ji| जी)?[\s!?.।,👋]*$/iu.test(normalizeSlotWords(s))
 
 async function route(c:Chat,raw:string,s:string,tms:Coverage,day:string,stopping:boolean,guess?:Understanding){
   const correction=c.state==='resolved'&&c.result==='reattempt'&&!greeting(s)&&!u.injection(s)&&(u.parseDate(s,day)||u.slot(s))
@@ -260,7 +268,7 @@ async function route(c:Chat,raw:string,s:string,tms:Coverage,day:string,stopping
         clear(c)
         if(choice!=='cod'){tell('cancelled');return}
         if(!p.actions.includes('reattempt')){handoff(c);return}
-        c.action='reattempt';tell('cod');offer(c,day);return
+        c.action='reattempt';c.codChosen=true;tell('cod');offer(c,day);return
       }
     }
     if(c.action==='reattempt'&&!u.dates(day).includes(c.draft.date)){
@@ -281,6 +289,8 @@ async function route(c:Chat,raw:string,s:string,tms:Coverage,day:string,stopping
   let slot=u.slot(s)
   const rejectedSlot=!slot&&u.mentionsSlot(s)
   const payment=u.paymentChoice(s)
+  // Keep the customer's payment preference out of the reattempt write payload.
+  if(payment)c.codChosen=payment==='cod'
   const pref=payment==='cod'?'cod':u.preference(s)
   const query=question(s,guess)
   const hasAddress=u.address(s)

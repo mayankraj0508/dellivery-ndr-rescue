@@ -87,3 +87,74 @@ test('an old model-only prepaid proposal cannot be written by a later yes',async
     }
   }
 })
+
+test('a cash redelivery keeps COD visible through corrections without changing the TMS payload',async()=>{
+  const c=fresh('hi')
+  await send(c,'i want to pay via cash',wrong('prepaid'))
+  await send(c,'tomorrow morning')
+  assert.match(c.events.at(-1)!.text,/Redelivery.*23 Dec.*morning.*cash on delivery \(COD\).*Confirm/i)
+  await send(c,'no, day after tomorrow afternoon')
+  assert.match(c.events.at(-1)!.text,/24 Dec.*afternoon.*COD.*Confirm/)
+  assert.equal(Boolean(c.plan),false)
+  await send(c,'yes')
+  assert.equal(c.plan?.action,'reattempt')
+  assert.deepEqual(c.plan?.body,{date:'2026-12-24',slot:'afternoon',note:'Customer confirmed'})
+})
+
+test('a mistyped slot completes the COD proposal directly and respects later negation',async()=>{
+  for(const [word,expected] of [['morining','morning'],['mornng','morning'],['afternon','afternoon'],['evenign','evening']]){
+    const c=fresh()
+    await send(c,'i want to pay via cash')
+    await send(c,'tomorrow '+word,wrong('prepaid'))
+    assert.equal(c.state,'confirm',word)
+    assert.equal(c.draft.slot,expected)
+    assert.match(c.events.at(-1)!.text,/COD/)
+    await send(c,'not '+word)
+    assert.equal(c.state,'open')
+    assert.equal(c.draft.slot,undefined)
+    assert.equal(c.draft.date,'2026-12-23')
+    assert(!c.plan)
+  }
+})
+
+test('COD is only shown for the chosen method and never leaks into prepaid proposals',async()=>{
+  const c=fresh()
+  await send(c,'tomorrow morning')
+  assert.doesNotMatch(c.events.at(-1)!.text,/cash|COD/i)
+  await send(c,'pay cash')
+  assert.match(c.events.at(-1)!.text,/COD/)
+  await send(c,'pay by card instead')
+  assert.equal(c.action,'payment-mode')
+  assert.doesNotMatch(c.events.at(-1)!.text,/cash|COD/i)
+  await send(c,'tomorrow morning')
+  assert.doesNotMatch(c.events.at(-1)!.text,/cash|COD/i)
+})
+
+test('a greeting or unrelated word cannot fill the morning slot',async()=>{
+  for(const text of ['good morining','in mourning','moving tomorrow']){
+    const c=fresh()
+    await send(c,'cash tomorrow')
+    await send(c,text)
+    assert.equal(c.draft.slot,undefined,text)
+    assert(!c.plan)
+  }
+})
+
+test('an existing cash conversation retains its acknowledged method after deployment',async()=>{
+  const c=fresh()
+  await send(c,'cash please')
+  await send(c,'tomorrow morning')
+  delete c.codChosen
+  await send(c,'afternoon instead')
+  assert.match(c.events.at(-1)!.text,/afternoon.*COD/)
+})
+
+test('cash summaries use the language of the delivery proposal',async()=>{
+  for(const [lang,time] of [['hi','कल सुबह'],['hinglish','kal subah'],['ta','நாளை காலை']] as const){
+    const c=fresh(lang)
+    await send(c,cash[lang][0])
+    await send(c,time)
+    assert.equal(c.state,'confirm')
+    assert(c.events.at(-1)!.text.includes(say('codSummary',lang)))
+  }
+})
